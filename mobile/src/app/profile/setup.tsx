@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
   formFromAccount,
@@ -17,13 +17,23 @@ import { useAuth } from '@/providers/AuthProvider';
 
 /** First-time profile setup: three short pages, saved together at the end. */
 export default function ProfileSetup() {
-  const { account, refreshAccount, signOut } = useAuth();
-  const [form, setForm] = useState<FormState | null>(() => (account ? formFromAccount(account) : null));
+  const { account, refreshAccount, signOut, resetSignIn } = useAuth();
+  // Only the user's edits are kept in state; until they edit, the form comes from the account.
+  // (Initializing state once from `account` left this screen blank if it mounted before the account loaded.)
+  const [edits, setEdits] = useState<FormState | null>(null);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  if (!account || !form) return null;
+  if (!account) {
+    return (
+      <Screen>
+        <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 64 }} />
+        <Button label="Back to sign in" variant="link" onPress={resetSignIn} />
+      </Screen>
+    );
+  }
+  const form = edits ?? formFromAccount(account);
 
   const role = account.role;
   const section = SECTIONS[page]!;
@@ -31,7 +41,6 @@ export default function ProfileSetup() {
   const firstName = account.full_name.split(' ')[0];
 
   async function next() {
-    if (!form) return;
     const problem = validateSection(role, section, form);
     if (problem) {
       setError(problem);
@@ -84,7 +93,7 @@ export default function ProfileSetup() {
         displayName={role === 'family' ? form.family_name || account.full_name : account.full_name}
         sections={[section]}
         value={form}
-        onChange={(patch) => setForm((f) => (f ? { ...f, ...patch } : f))}
+        onChange={(patch) => setEdits((f) => ({ ...(f ?? form), ...patch }))}
       />
 
       <Banner message={error} />

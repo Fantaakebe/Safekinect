@@ -32,6 +32,12 @@ function readParams(url: string): URLSearchParams {
   return params;
 }
 
+/** True if the URL carries sign-in data or a sign-in error from Supabase. */
+export function hasAuthParams(url: string): boolean {
+  const params = readParams(url);
+  return ['access_token', 'code', 'error', 'error_code'].some((k) => params.has(k));
+}
+
 /**
  * Signs the user in from a confirmation-link redirect.
  * Returns false if the URL carries no auth data (e.g. a plain app open).

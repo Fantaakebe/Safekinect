@@ -1,31 +1,43 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/components/ui';
+import { devLog } from '@/lib/async';
+import { homeFor } from '@/lib/routes';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 
 function RootNavigator() {
   const { session, account, initializing } = useAuth();
+  const pathname = usePathname();
+
+  const signedIn = !!session;
+  const loaded = signedIn && !!account;
+  const complete = loaded && !!account?.profile_complete;
+
+  // Development only: one line per change in the Expo terminal, to debug navigation.
+  useEffect(() => {
+    devLog('nav', `${pathname} · ${initializing ? 'starting' : `signedIn=${signedIn} loaded=${loaded} complete=${complete}`}`);
+  }, [pathname, initializing, signedIn, loaded, complete]);
 
   if (initializing) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.background }}>
+        <ActivityIndicator color={colors.primary} size="large" />
+        <Text style={{ color: colors.muted, fontSize: 15 }}>Starting SafeKinect…</Text>
       </View>
     );
   }
 
-  const signedIn = !!session;
-  const loaded = signedIn && !!account;
-  const complete = loaded && account.profile_complete;
-
+  // Where blocked routes go. Always explicit, never Expo Router's automatic pick.
+  const home = homeFor(session, account);
   const withHeader = (title: string) => ({ headerShown: true, title, headerBackTitle: 'Back' });
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo={home}>
         <Stack.Screen name="welcome" />
         <Stack.Screen name="sign-up" />
         <Stack.Screen name="sign-in" />
@@ -33,16 +45,16 @@ function RootNavigator() {
       </Stack.Protected>
 
       {/* Signed in, account still loading (or failed to load). */}
-      <Stack.Protected guard={signedIn && !loaded}>
+      <Stack.Protected guard={signedIn && !loaded} redirectTo={home}>
         <Stack.Screen name="loading" />
       </Stack.Protected>
 
       {/* Signed in, profile not finished yet. */}
-      <Stack.Protected guard={loaded && !complete}>
+      <Stack.Protected guard={loaded && !complete} redirectTo={home}>
         <Stack.Screen name="profile/setup" />
       </Stack.Protected>
 
-      <Stack.Protected guard={complete}>
+      <Stack.Protected guard={complete} redirectTo={home}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile/edit" options={withHeader('Edit profile')} />
         <Stack.Screen name="profile/[id]" options={withHeader('Profile')} />
