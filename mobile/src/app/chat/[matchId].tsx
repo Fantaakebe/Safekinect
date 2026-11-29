@@ -1,10 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,21 +18,27 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Banner, Button, colors } from '@/components/ui';
+import { MessagingLocked } from '@/components/MessagingLocked';
+import { Banner, colors } from '@/components/ui';
 import { apiPost } from '@/lib/api';
+import { devLog } from '@/lib/async';
 import { friendlyError } from '@/lib/errors';
-import { messagingStatus } from '@/lib/messaging';
 import { supabase } from '@/lib/supabase';
 import type { ChatMessage } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 
 const MAX_LENGTH = 2000;
 const COLUMNS = 'id, match_id, sender_id, recipient_id, body, status, notice, created_at';
+/** If live updates can't connect, check for new messages this often instead. */
+const POLL_MS = 10_000;
+/** Within this distance of the bottom, new messages scroll into view automatically. */
+const STICK_TO_BOTTOM_PX = 120;
 
 type SendResponse =
   | { status: 'delivered' | 'flagged'; message: ChatMessage; detail: null }
   | { status: 'blocked'; message: null; detail: string };
 
+/** The latest 200 messages, oldest first. */
 async function fetchMessages(matchId: string): Promise<ChatMessage[]> {
   // Row-level security returns only this match's visible messages, and only to its two members.
   const { data, error } = await supabase
@@ -38,13 +48,14 @@ async function fetchMessages(matchId: string): Promise<ChatMessage[]> {
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw error;
-  return (data ?? []) as ChatMessage[];
+  return ((data ?? []) as ChatMessage[]).reverse();
 }
 
-/** Newest first (the list is inverted), without duplicates. */
-function addMessage(list: ChatMessage[], msg: ChatMessage): ChatMessage[] {
-  if (list.some((m) => m.id === msg.id)) return list;
-  return [msg, ...list].sort((a, b) => b.created_at.localeCompare(a.created_at));
+/** Oldest first (newest at the bottom), without duplicates. */
+function mergeMessages(list: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map(list.map((m) => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
 function timeLabel(iso: string): string {
@@ -57,20 +68,33 @@ function timeLabel(iso: string): string {
 
 export default function Chat() {
   const { matchId, otherId, name } = useLocalSearchParams<{ matchId: string; otherId?: string; name?: string }>();
-  const { account } = useAuth();
+  const { account, refreshAccount } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  // Follow new messages while the user is at the bottom; don't yank them down while they read older ones.
+  const stickToBottom = useRef(true);
+  const scrolledOnce = useRef(false);
+
+  const scrollToBottom = useCallback(() => {
+    if (!stickToBottom.current) return;
+    listRef.current?.scrollToEnd({ animated: scrolledOnce.current });
+    scrolledOnce.current = true;
+  }, []);
 
   const load = useCallback(
     () =>
       fetchMessages(matchId).then(
         (list) => {
           setError(null);
-          setMessages(list);
+          setMessages((prev) => mergeMessages(prev ?? [], list));
         },
-        () => {
+        (e) => {
+          devLog('chat', 'load failed', e);
           setError('We couldn’t load this conversation. Please go back and try again.');
           setMessages((prev) => prev ?? []);
         },
@@ -78,9 +102,17 @@ export default function Chat() {
     [matchId],
   );
 
+  // Re-check messaging access every time the chat opens or you come back to it (e.g. after a safety
+  // check), so the screen never shows a stale message box or a stale lock.
+  useFocusEffect(
+    useCallback(() => {
+      refreshAccount().catch(() => undefined);
+    }, [refreshAccount]),
+  );
+
+  // Initial load + live updates for new messages in this match.
   useEffect(() => {
     load();
-    // Live updates: new messages in this match appear without refreshing.
     const channel = supabase
       .channel(`chat:${matchId}`)
       .on(
@@ -90,17 +122,57 @@ export default function Chat() {
           const msg = payload.new as Omit<ChatMessage, 'status'> & { status: string };
           // Blocked messages are never shown (row-level security keeps them out of realtime too).
           if (msg.status !== 'delivered' && msg.status !== 'flagged') return;
-          setMessages((prev) => addMessage(prev ?? [], msg as ChatMessage));
+          setMessages((prev) => mergeMessages(prev ?? [], [msg as ChatMessage]));
         },
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        devLog('chat', `live updates: ${status}`, err);
+        if (status === 'SUBSCRIBED') {
+          setLive(true);
+          load(); // Catch anything sent between the first load and the subscription starting.
+        } else {
+          setLive(false);
+        }
+      });
     return () => {
       supabase.removeChannel(channel);
     };
   }, [matchId, load]);
 
-  if (!account) return null;
+  // Fallback: if live updates aren't connected, check for new messages every few seconds.
+  useEffect(() => {
+    if (live) return;
+    const timer = setInterval(load, POLL_MS);
+    return () => clearInterval(timer);
+  }, [live, load]);
+
+  // Coming back to the app: pick up anything missed while it was in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && load());
+    return () => sub.remove();
+  }, [load]);
+
+  // Opening the keyboard shrinks the list: keep the newest message visible above it.
+  useEffect(() => {
+    const sub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      setTimeout(scrollToBottom, 50);
+    });
+    return () => sub.remove();
+  }, [scrollToBottom]);
+
+  if (!account) {
+    return (
+      <View style={[styles.safe, { paddingTop: 48 }]}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
   const title = name ?? 'Chat';
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    stickToBottom.current = contentSize.height - layoutMeasurement.height - contentOffset.y < STICK_TO_BOTTOM_PX;
+  };
 
   const onSend = async () => {
     const body = draft.trim();
@@ -114,10 +186,13 @@ export default function Chat() {
         setError(result.detail);
       } else {
         setDraft('');
-        setMessages((prev) => addMessage(prev ?? [], result.message));
+        stickToBottom.current = true; // Always show your own message.
+        setMessages((prev) => mergeMessages(prev ?? [], [result.message]));
       }
     } catch (e) {
       setError(friendlyError(e, 'We couldn’t send that message. Please try again.'));
+      // If the server says messaging is locked, show the lock panel with what's missing.
+      refreshAccount().catch(() => undefined);
     } finally {
       setSending(false);
     }
@@ -128,6 +203,9 @@ export default function Chat() {
       <Stack.Screen
         options={{
           title,
+          // iOS 26 blurs scrolling content at the screen edges. Keep it under the header only, so the
+          // bottom of the conversation and the message box / lock panel are never blurred.
+          scrollEdgeEffects: { top: 'automatic', bottom: 'hidden', left: 'hidden', right: 'hidden' },
           headerRight: otherId
             ? () => (
                 <Pressable
@@ -143,22 +221,35 @@ export default function Chat() {
         }}
       />
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
       >
         {messages === null ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+          <View style={styles.flex}>
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+          </View>
         ) : (
+          // A normal (not inverted) list: oldest at the top, newest at the bottom. Inverted lists are drawn
+          // upside down, which puts iOS 26's header blur on top of the newest messages.
           <FlatList
-            inverted
+            ref={listRef}
+            style={styles.flex}
             data={messages}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.list}
+            onContentSizeChange={scrollToBottom}
+            onLayout={scrollToBottom}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <View style={styles.empty}>
                 <Text style={styles.emptyText}>
-                  You matched with {title}. Say hi, and agree on a time to meet or video call before your first booking.
+                  {account.can_message
+                    ? `You matched with ${title}. Say hi, and agree on a time to meet or video call before your first booking.`
+                    : `You matched with ${title}. Pass one more safety check below to start chatting.`}
                 </Text>
               </View>
             }
@@ -195,10 +286,7 @@ export default function Chat() {
               </Pressable>
             </View>
           ) : (
-            <View style={{ gap: 8 }}>
-              <Banner tone="info" message={messagingStatus(account)} />
-              <Button label="Go to safety checks" variant="secondary" onPress={() => router.navigate('/profile')} />
-            </View>
+            <MessagingLocked account={account} />
           )}
         </View>
       </KeyboardAvoidingView>
@@ -210,9 +298,14 @@ function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
   // Only the recipient sees the safety notice on a flagged message.
   const showNotice = !mine && message.status === 'flagged' && message.notice;
   return (
-    <View style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]}>
+    <View
+      style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]}
+      accessibilityLabel={`${mine ? 'You' : 'They'} said: ${message.body}`}
+    >
       <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
-        <Text style={[styles.body, mine && { color: colors.primaryText }]}>{message.body}</Text>
+        <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs]} selectable>
+          {message.body}
+        </Text>
       </View>
       {showNotice ? (
         <View style={styles.notice} accessibilityRole="alert">
@@ -227,8 +320,10 @@ function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  list: { padding: 16, gap: 10, flexGrow: 1 },
-  empty: { flex: 1, justifyContent: 'center', padding: 24, transform: [{ scaleY: -1 }] },
+  flex: { flex: 1 },
+  // flexGrow + flex-end: a short conversation sits just above the message box, like any chat app.
+  list: { padding: 16, gap: 10, flexGrow: 1, justifyContent: 'flex-end' },
+  empty: { flex: 1, justifyContent: 'center', padding: 24 },
   emptyText: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 21 },
   row: { maxWidth: '85%', gap: 4 },
   rowMine: { alignSelf: 'flex-end', alignItems: 'flex-end' },
@@ -236,7 +331,9 @@ const styles = StyleSheet.create({
   bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   bubbleMine: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
   bubbleTheirs: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 4 },
-  body: { fontSize: 16, lineHeight: 22, color: colors.text },
+  body: { fontSize: 16, lineHeight: 22 },
+  bodyMine: { color: colors.primaryText },
+  bodyTheirs: { color: colors.text },
   notice: {
     flexDirection: 'row',
     gap: 6,

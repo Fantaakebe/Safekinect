@@ -80,9 +80,9 @@ export default function MyProfile() {
 
       <Section
         title="Safety checks"
-        hint={`To message ${isSitter ? 'families' : 'sitters'}, confirm your email and pass one more check: ${
-          account.phone_verification_enabled ? 'phone, ' : ''
-        }${isSitter ? '.edu email' : 'work email'} or video ID. Your profile shows exactly which checks you’ve passed.`}
+        hint={`To message ${isSitter ? 'families' : 'sitters'}, confirm your email and pass one more check: phone, ${
+          isSitter ? '.edu email' : 'work email'
+        }, or video ID. Your profile shows exactly which checks you’ve passed.`}
       >
         <View style={styles.panel}>
           <CheckRow label="Email confirmed" state={passed(account.email_verified_at)} />
@@ -94,7 +94,9 @@ export default function MyProfile() {
               actionLabel="Verify"
               onAction={() => router.push('/verify-phone')}
             />
-          ) : null}
+          ) : (
+            <CheckRow label="Phone number" hint="Coming soon. Will unlock messaging." state="todo" />
+          )}
           {isSitter ? (
             <CheckRow
               label=".edu email"

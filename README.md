@@ -88,6 +88,19 @@ Built-in rules always run. For an extra AI layer, set `ANTHROPIC_API_KEY` in `ba
 text is sent to Anthropic**, never names, emails or ids. If the AI layer is slow or unavailable, the rules result
 stands and chat keeps working.
 
+### Live chat updates
+
+New messages appear without reopening the chat through Supabase Realtime, which needs the `messages` table in the
+`supabase_realtime` publication (the step 4 migration adds it). To check, run in the SQL Editor:
+
+```sql
+select tablename from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages';
+```
+
+One row means it's set up. No rows: run `alter publication supabase_realtime add table public.messages;`.
+If live updates can't connect, the chat screen checks for new messages every 10 seconds instead, and again whenever
+the app comes back to the foreground.
+
 ## Admin tasks (until the admin screen in step 5)
 
 Run these in the Supabase SQL Editor.
