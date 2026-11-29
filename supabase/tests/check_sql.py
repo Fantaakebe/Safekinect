@@ -225,6 +225,123 @@ with tempfile.TemporaryDirectory() as d:
     cur.execute("select public.get_my_account() -> 'can_message'")
     check("with phone switch on, family without phone can't message", cur.fetchone()[0] is False)
 
+    print("\nStep 3: deck, filters, swipes, matches")
+    seed = lambda n: uuid.UUID(f"5eed0000-0000-4000-8000-{n:012d}")
+
+    def deck(uid, filters=None):
+        as_user(uid)
+        cur.execute("select public.get_deck(%s, 50)", (json.dumps(filters or {}),))
+        return [r[0] for r in cur.fetchall()]
+
+    def expect_sk400(label, stmt, args=()):
+        try:
+            cur.execute(stmt, args)
+            check(label, False, "statement succeeded")
+        except psycopg.Error as e:
+            check(label, e.sqlstate == "SK400", f"{e.sqlstate} {e.diag.message_primary}")
+
+    as_owner()
+    cur.execute("update public.app_settings set phone_verification_enabled = false")
+
+    d = deck(fam)
+    check("family deck has the 16 complete sitters", len(d) == 16 and all(c["role"] == "sitter" for c in d), len(d))
+    blob = json.dumps(d)
+    check("deck cards contain no emails or addresses", "@" not in blob and "Seed Test Street" not in blob)
+    scores = [c["fit"]["score"] for c in d]
+    check("deck sorted best fit first", scores == sorted(scores, reverse=True) and 0 <= min(scores) and max(scores) <= 100, scores)
+    check("deck cards include distance", all(c["fit"]["miles"] is not None for c in d))
+
+    d = deck(fam, {"max_rate": 25, "min_rate": 22})
+    check("rate filter", d and all(22 <= c["hourly_rate"] <= 25 for c in d), [c["hourly_rate"] for c in d])
+    d = deck(fam, {"badges": ["cpr", "phone"]})
+    check("badge filter requires all badges", d and all({"cpr", "phone"} <= set(c["badges"]) for c in d), [c["badges"] for c in d])
+    d = deck(fam, {"fits_my_kids": True})
+    check("fits-my-kids filter (ages 3 and 6)",
+          d and all({"preschool", "school_age"} <= set(c["sitter"]["age_groups"]) for c in d), len(d))
+    d = deck(fam, {"days": ["sat"]})
+    check("day filter", d and all(any(s.startswith("sat:") for s in c["availability"]) for c in d), len(d))
+    d = deck(fam, {"days": ["sat"], "blocks": ["evening"]})
+    check("day + time filter", all("sat:evening" in c["availability"] for c in d), [c["availability"] for c in d])
+    d = deck(fam, {"max_miles": 1.5})
+    check("distance filter", all(c["fit"]["miles"] <= 1.5 for c in d) and len(d) < 16, len(d))
+    as_user(fam)
+    expect_sk400("bad filter values give a friendly error", "select public.get_deck(%s, 10)", (json.dumps({"max_rate": "lots"}),))
+
+    d = deck(sit, {"no_pets": True, "age_groups": ["infant", "toddler"]})
+    check("sitter filters: no pets + toddler/infant kids",
+          d and all(not c["family"]["pets"] and any(a <= 2 for a in c["family"]["kids_ages"]) for c in d), len(d))
+
+    # Passing hides a profile until you reset passes.
+    as_user(fam)
+    cur.execute("select public.record_swipe(%s, false)", (seed(3),))
+    check("pass returns no match", cur.fetchone()[0] == {"matched": False})
+    check("passed profile leaves the deck", str(seed(3)) not in [c["id"] for c in deck(fam)])
+    as_user(fam)
+    cur.execute("select public.reset_passes()")
+    check("reset_passes brings it back", cur.fetchone()[0] == 1 and str(seed(3)) in [c["id"] for c in deck(fam)])
+
+    # Seed "like back" profiles match instantly.
+    as_user(fam)
+    cur.execute("select public.record_swipe(%s, true)", (seed(1),))
+    res = cur.fetchone()[0]
+    check("liking a like-back seed sitter (Maya) is a match", res["matched"] is True and res["match_id"], res)
+    cur.execute("select public.get_my_matches()")
+    matches = [r[0] for r in cur.fetchall()]
+    check("match appears in get_my_matches", len(matches) == 1 and matches[0]["card"]["display_name"] == "Maya")
+    check("matched profile leaves the deck", str(seed(1)) not in [c["id"] for c in deck(fam)])
+
+    # Two real users: one-sided like is not a match until the other likes back.
+    as_user(fam)
+    cur.execute("select public.record_swipe(%s, true)", (sit,))
+    check("one-sided like is not a match", cur.fetchone()[0] == {"matched": False})
+    check("sitter still sees the family in their deck", str(fam) in [c["id"] for c in deck(sit)])
+    as_user(sit)
+    cur.execute("select public.record_swipe(%s, true)", (fam,))
+    res = cur.fetchone()[0]
+    check("liking back creates the match", res["matched"] is True)
+    cur.execute("select public.get_my_matches()")
+    m = [r[0] for r in cur.fetchall()]
+    check("sitter's match card has no address or email",
+          len(m) == 1 and "Secret Lane" not in json.dumps(m) and "@" not in json.dumps(m))
+    sit_match_id = m[0]["match_id"]
+
+    # Rules and privacy.
+    as_user(fam)
+    expect_sk400("can't swipe on your own side", "select public.record_swipe(%s, true)", (seed_fam,))
+    expect_sk400("can't swipe on yourself", "select public.record_swipe(%s, true)", (fam,))
+    for stmt, label in [
+        ("select * from public.swipes", "cannot read swipes (who liked or passed on you)"),
+        (f"insert into public.swipes (swiper_id, target_id, liked) values ('{seed(2)}', auth.uid(), true)",
+         "cannot forge a like from someone else"),
+        (f"insert into public.matches (family_id, sitter_id) values (auth.uid(), '{seed(4)}')", "cannot create a match directly"),
+        (f"select public.fit_score(auth.uid(), '{seed(4)}')", "cannot call internal fit_score"),
+    ]:
+        try:
+            cur.execute(stmt)
+            check(label, False, "statement succeeded")
+        except psycopg.errors.InsufficientPrivilege:
+            check(label, True)
+    cur.execute("select count(*) from public.matches")
+    check("family sees only its own matches", cur.fetchone()[0] == 2)
+    as_user(other)
+    expect_sk400("incomplete profile can't use the deck", "select public.get_deck('{}', 10)")
+    cur.execute("select count(*) from public.matches")
+    check("non-member sees no matches", cur.fetchone()[0] == 0)
+    expect_sk400("can't unmatch someone else's match", "select public.unmatch(%s)", (sit_match_id,))
+
+    # Unmatching keeps the pair apart for good.
+    as_user(sit)
+    cur.execute("select public.unmatch(%s)", (sit_match_id,))
+    cur.execute("select count(*) from public.get_my_matches()")
+    check("unmatch removes the match", cur.fetchone()[0] == 0)
+    as_user(fam)
+    cur.execute("select count(*) from public.get_my_matches()")
+    check("unmatch removes it for the other side too", cur.fetchone()[0] == 1)
+    expect_sk400("other side can't re-like after unmatch", "select public.record_swipe(%s, true)", (sit,))
+    as_user(sit)
+    cur.execute("select public.reset_passes()")
+    check("reset_passes doesn't bring back an ended match", str(fam) not in [c["id"] for c in deck(sit)])
+
     conn.close()
 
 print(f"\n{'ALL CHECKS PASSED' if not failures else f'{len(failures)} FAILED: {failures}'}")

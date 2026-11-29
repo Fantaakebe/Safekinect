@@ -4,6 +4,7 @@
 --   * uses an @example.com email and has NO password, so nobody can sign in as it;
 --   * is tagged raw_app_meta_data.seed = true, so supabase/seed_cleanup.sql removes them all;
 --   * has no photo (the app shows initials instead).
+-- A few seed profiles automatically like you back (see the end of this file).
 -- Certification badges on seed sitters point at no real file; they exist only
 -- so you can see how approved badges look.
 
@@ -198,6 +199,36 @@ select ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid, f.family_
 insert into public.family_addresses (user_id, street_address)
 select ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid, f.n || ' Seed Test Street (fictional)'
   from seed_families f;
+
+-- Matching test helper: a few seed profiles "like back" anyone who likes them,
+-- so you can see a match right away. Sitters: Maya, Priya, Fatima, Rachel.
+-- Families: Patel, Nguyen, Cohen, Garcia. seed_cleanup.sql removes this trigger.
+update auth.users
+   set raw_app_meta_data = raw_app_meta_data || '{"likes_back": true}'::jsonb
+ where id in (select ('5eed0000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
+                from unnest(array[1, 2, 5, 12, 101, 102, 104, 106]) as n);
+
+create or replace function public.seed_like_back()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.liked and exists (select 1 from auth.users u
+                            where u.id = new.target_id and u.raw_app_meta_data ->> 'likes_back' = 'true') then
+    insert into public.swipes (swiper_id, target_id, liked)
+    values (new.target_id, new.swiper_id, true)
+    on conflict (swiper_id, target_id) do nothing;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.seed_like_back() from public, anon, authenticated;
+
+drop trigger if exists seed_like_back on public.swipes;
+create trigger seed_like_back after insert or update of liked on public.swipes
+  for each row execute function public.seed_like_back();
 
 select
   (select count(*) from public.profiles where role = 'sitter' and id::text like '5eed%') as seeded_sitters,

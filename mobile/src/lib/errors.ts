@@ -25,7 +25,7 @@ const FRIENDLY_AUTH_MESSAGES: Record<string, string> = {
 const GENERIC = 'Something went wrong. Please try again.';
 
 /** Converts any thrown value into a message that's safe to show a user. */
-export function friendlyError(error: unknown): string {
+export function friendlyError(error: unknown, fallback: string = GENERIC): string {
   if (error instanceof ApiError) return error.message;
   if (typeof error === 'object' && error !== null) {
     const { code, message } = error as { code?: unknown; message?: unknown };
@@ -52,7 +52,7 @@ export function friendlyError(error: unknown): string {
     return 'Can’t reach SafeKinect. Check your internet connection and try again.';
   }
   if (__DEV__) console.warn('Unhandled error:', error);
-  return GENERIC;
+  return fallback;
 }
 
 export function errorCode(error: unknown): string | undefined {

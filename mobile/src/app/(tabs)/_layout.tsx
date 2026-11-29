@@ -18,8 +18,15 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: account?.role === 'family' ? 'Find sitters' : 'Find families',
-          tabBarLabel: 'Browse',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people" color={color as string} size={size} />,
+          tabBarLabel: 'Discover',
+          tabBarIcon: ({ color, size }) => <Ionicons name="albums" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="matches"
+        options={{
+          title: 'Matches',
+          tabBarIcon: ({ color, size }) => <Ionicons name="heart" color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen

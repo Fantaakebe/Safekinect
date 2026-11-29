@@ -11,8 +11,8 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 ## Status
 
 - [x] **Step 1: Sign-up, login, email + phone verification**
-- [x] **Step 2: Sitter and family profiles** (setup flow, edit, browse list, badges, seed data)
-- [ ] Step 3: Swipe deck with filters and matching
+- [x] **Step 2: Sitter and family profiles** (setup flow, edit, badges, seed data)
+- [x] **Step 3: Swipe deck with filters and matching** (ranked deck, filters, matches tab, unmatch)
 - [ ] Step 4: Chat with scam-message flagging
 - [ ] Step 5: Report, block, admin review
 - [ ] Step 6: "Did you meet up?" prompt and reviews
@@ -22,7 +22,9 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **Database:** open *SQL Editor* and run each file in `supabase/migrations/` in order (oldest first).
 3. **Test data (optional):** run `supabase/seed.sql` to add 15 sitters and 15 families.
-   Remove them any time with `supabase/seed_cleanup.sql`.
+   Remove them any time with `supabase/seed_cleanup.sql`. A few seed profiles automatically like anyone who likes
+   them, so you can see a match right away: sitters **Maya, Priya, Fatima, Rachel** and the **Patel, Nguyen, Cohen,
+   Garcia** families.
 4. **Email confirmation:** *Authentication → Sign In / Providers → Email*: keep it enabled with **Confirm email** on.
    The default "Confirm your signup" email works as-is; no template changes needed.
 5. **Redirect URLs:** *Authentication → URL Configuration*:
@@ -97,5 +99,10 @@ update certifications set status = 'rejected', reviewed_at = now() where id = '<
   CPR, first aid) are set only by the database, the backend, or an admin, so nobody can mark themselves verified.
 - Photos and certificates are in private storage buckets. Photos are shown through signed links that expire after
   an hour, and certificate files are visible only to their owner.
+- Swipes are never readable by any client, so nobody can see who passed on them or who liked them before matching.
+  Likes and matches are written only by `record_swipe()`, which checks both profiles.
+- Matches are visible only to the two people in them. Unmatching is permanent: neither side sees the other again.
+- The deck ranks by schedule overlap, distance between neighborhood centers, rate, kids' ages, and checks passed
+  (`fit_score()`). Distances use neighborhood centers only, never addresses.
 - `public.can_message(user_id)` is the messaging gate for step 4: at least one passed check, plus a verified phone
   once `app_settings.phone_verification_enabled` is turned on.

@@ -49,6 +49,8 @@ function RootNavigator() {
         <Stack.Screen name="verify-extra-email" options={withHeader('Verify email')} />
         <Stack.Screen name="certifications" options={withHeader('Certifications')} />
         <Stack.Screen name="verify-phone" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="filters" options={{ ...withHeader('Filters'), presentation: 'modal' }} />
+        <Stack.Screen name="match" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       {/* Reachable signed in or out: the email confirmation link lands here. */}

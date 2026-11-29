@@ -70,3 +70,30 @@ export type ProfileCard = {
 };
 
 export type Neighborhood = { id: string; name: string; city: string };
+
+/** How well a deck profile fits you, from fit_score() in the database. */
+export type Fit = {
+  score: number;
+  miles: number | null;
+  shared_slots: number;
+  needed_slots: number;
+  within_budget: boolean;
+  kids_fit: boolean;
+};
+
+export type DeckCard = ProfileCard & { fit: Fit };
+
+export type Match = { match_id: string; matched_at: string; card: ProfileCard };
+
+/** Optional swipe-deck filters. Unset fields mean "any". */
+export type DeckFilters = {
+  max_miles?: number;
+  min_rate?: number;
+  max_rate?: number;
+  days?: string[];
+  blocks?: string[];
+  badges?: Badge[];
+  fits_my_kids?: boolean; // families
+  age_groups?: AgeGroup[]; // sitters
+  no_pets?: boolean; // sitters
+};
