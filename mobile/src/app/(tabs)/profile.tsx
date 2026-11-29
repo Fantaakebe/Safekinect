@@ -78,48 +78,63 @@ export default function MyProfile() {
         <Button label="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
       </Section>
 
-      <Section title="Safety checks" hint="Your profile shows exactly which of these you’ve passed.">
+      <Section
+        title="Safety checks"
+        hint={`To message ${isSitter ? 'families' : 'sitters'}, confirm your email and pass one more check: ${
+          account.phone_verification_enabled ? 'phone, ' : ''
+        }${isSitter ? '.edu email' : 'work email'} or video ID. Your profile shows exactly which checks you’ve passed.`}
+      >
         <View style={styles.panel}>
           <CheckRow label="Email confirmed" state={passed(account.email_verified_at)} />
           {account.phone_verification_enabled || account.phone_verified_at ? (
             <CheckRow
               label="Phone number"
+              hint="Unlocks messaging."
               state={passed(account.phone_verified_at)}
               actionLabel="Verify"
               onAction={() => router.push('/verify-phone')}
             />
           ) : null}
           {isSitter ? (
+            <CheckRow
+              label=".edu email"
+              hint="For current students. Unlocks messaging."
+              state={passed(account.edu_verified_at)}
+              actionLabel="Verify"
+              onAction={() => router.push('/verify-extra-email?kind=edu')}
+            />
+          ) : (
+            <CheckRow
+              label="Work email"
+              hint="Confirms where you work. Unlocks messaging."
+              state={passed(account.work_email_verified_at)}
+              actionLabel="Verify"
+              onAction={() => router.push('/verify-extra-email?kind=work')}
+            />
+          )}
+          <CheckRow
+            label="Video ID check"
+            hint="A short video call with the SafeKinect team to match you to your photo ID. We never keep a copy of your ID. Unlocks messaging."
+            state={passed(account.video_id_verified_at)}
+          />
+          {isSitter ? (
             <>
               <CheckRow
-                label=".edu email"
-                hint="Optional, for current students."
-                state={passed(account.edu_verified_at)}
-                actionLabel="Verify"
-                onAction={() => router.push('/verify-extra-email?kind=edu')}
-              />
-              <CheckRow
                 label="CPR certification"
+                hint="Shown on your profile. Doesn’t unlock messaging."
                 state={certState(account, 'cpr')}
                 actionLabel="Upload"
                 onAction={() => router.push('/certifications?kind=cpr')}
               />
               <CheckRow
                 label="First aid certification"
+                hint="Shown on your profile. Doesn’t unlock messaging."
                 state={certState(account, 'first_aid')}
                 actionLabel="Upload"
                 onAction={() => router.push('/certifications?kind=first_aid')}
               />
             </>
-          ) : (
-            <CheckRow
-              label="Work email"
-              hint="Confirms where you work, and unlocks messaging."
-              state={passed(account.work_email_verified_at)}
-              actionLabel="Verify"
-              onAction={() => router.push('/verify-extra-email?kind=work')}
-            />
-          )}
+          ) : null}
         </View>
         <Banner tone={account.can_message ? 'success' : 'info'} message={messagingStatus(account)} />
       </Section>

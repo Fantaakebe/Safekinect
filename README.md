@@ -104,6 +104,17 @@ update certifications set status = 'rejected', reviewed_at = now() where id = '<
 ```
 
 ```sql
+-- Video ID check (families and sitters): after a short live video call where you compared the person's face with
+-- their government photo ID and profile photo. Store nothing else: no copy of the ID, no recording.
+update profiles set video_id_verified_at = now()
+ where id = (select id from auth.users where email = 'person@example.com');
+
+-- Undo it (e.g. if it was set by mistake)
+update profiles set video_id_verified_at = null
+ where id = (select id from auth.users where email = 'person@example.com');
+```
+
+```sql
 -- Flagged and blocked chat messages, newest first (why they were flagged is in message_flags)
 select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
   from messages m join message_flags f on f.message_id = m.id
@@ -119,7 +130,7 @@ select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
   numbers, or reference contact details.
 - Family street addresses live in their own owner-only table, `family_addresses`.
 - All profile writes go through `save_my_profile()`, which validates input. Badges (email, phone, .edu, work email,
-  CPR, first aid) are set only by the database, the backend, or an admin, so nobody can mark themselves verified.
+  video ID, CPR, first aid) are set only by the database, the backend, or an admin, so nobody can mark themselves verified.
 - Photos and certificates are in private storage buckets. Photos are shown through signed links that expire after
   an hour, and certificate files are visible only to their owner.
 - Swipes are never readable by any client, so nobody can see who passed on them or who liked them before matching.
@@ -132,10 +143,12 @@ select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
   checks the messaging rule, the rate limit (20 a minute, 300 a day) and the scam check first. Blocked messages are
   never shown to anyone, and why a message was flagged is never readable in the app. After an unmatch, nobody can
   read the conversation, but it's kept for safety review.
-- `public.can_message(user_id)` is the messaging gate:
-  - **Families:** confirmed email **plus** a verified phone or work email. A confirmed free email alone is too easy
-    to fake.
-  - **Sitters:** at least one passed check (for now).
+- `public.can_message(user_id)` is the messaging gate: a confirmed email **plus** at least one stronger check.
+  A confirmed free email alone is too easy to fake.
+  - **Families:** verified phone, **or** work email, **or** video ID check.
+  - **Sitters:** verified phone, **or** .edu email, **or** video ID check.
   - **Everyone:** a verified phone as well, once `app_settings.phone_verification_enabled` is turned on.
+  - CPR and first aid are badges on the profile but do **not** unlock messaging.
 
-  Until phone verification is on, families without a work email can browse and match but not message.
+  Until phone verification is on, families need a work email or video ID, and sitters need a .edu email or video
+  ID, to message. Everyone can still browse and match.

@@ -29,6 +29,7 @@ export const BADGES: Record<Badge, { label: string; icon: string }> = {
   phone: { label: 'Phone', icon: 'call' },
   edu: { label: '.edu email', icon: 'school' },
   work_email: { label: 'Work email', icon: 'briefcase' },
+  video_id: { label: 'Video ID', icon: 'videocam' },
   cpr: { label: 'CPR', icon: 'heart' },
   first_aid: { label: 'First aid', icon: 'medkit' },
 };

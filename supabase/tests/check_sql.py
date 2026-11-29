@@ -93,6 +93,14 @@ with tempfile.TemporaryDirectory() as d:
     cur.execute("select count(*) from public.profiles where public.is_profile_complete(id)")
     check("all 30 seed profiles complete", cur.fetchone()[0] == 30)
 
+    def seed_can_msg(n):
+        cur.execute("select public.can_message(%s)", (uuid.UUID(f"5eed0000-0000-4000-8000-{n:012d}"),))
+        return cur.fetchone()[0]
+    check("seed: Fatima (first aid + video ID) can message", seed_can_msg(5) is True)
+    check("seed: Rachel (CPR only) can't message", seed_can_msg(12) is False)
+    check("seed: Nguyen family (video ID) can message", seed_can_msg(102) is True)
+    check("seed: Okafor family (email only) can't message", seed_can_msg(105) is False)
+
     print("\nFamily account: setup + browse")
     fam = new_user("family", "Test Parent")
     as_user(fam)
@@ -122,6 +130,8 @@ with tempfile.TemporaryDirectory() as d:
     maya = next(c for c in cards if c["display_name"] == "Maya")
     check("sitter card shows first name only", maya["display_name"] == "Maya")
     check("Maya's badges are exact", maya["badges"] == ["email", "phone", "edu", "cpr"], maya["badges"])
+    sofia = next(c for c in cards if c["display_name"] == "Sofia")
+    check("video ID badge shows on cards", "video_id" in sofia["badges"], sofia["badges"])
     check("references shown as counts only", maya["sitter"]["reference_count"] == 2 and "references" not in maya["sitter"])
 
     print("\nPrivacy")
@@ -135,6 +145,7 @@ with tempfile.TemporaryDirectory() as d:
     for stmt, label in [
         ("update public.profiles set phone_verified_at = now() where id = auth.uid()", "cannot self-verify phone"),
         ("update public.profiles set edu_verified_at = now() where id = auth.uid()", "cannot self-verify .edu"),
+        ("update public.profiles set video_id_verified_at = now() where id = auth.uid()", "cannot self-verify video ID"),
         ("insert into public.certifications (user_id, kind, file_path, status) values (auth.uid(), 'cpr', 'x', 'approved')",
          "cannot self-approve a certification"),
         ("select public.build_card(auth.uid())", "cannot call internal build_card"),
@@ -224,7 +235,37 @@ with tempfile.TemporaryDirectory() as d:
         cur.execute("select public.can_message(%s)", (uid,))
         return cur.fetchone()[0]
 
-    check("sitter with confirmed email can message (sitter rule unchanged)", can_msg(other) is True)
+    # Messaging rule: confirmed email PLUS phone, OR .edu (sitters) / work email (families), OR video ID.
+    check("sitter with only a confirmed email can't message", can_msg(other) is False)
+    as_owner()
+    cur.execute("insert into public.certifications (user_id, kind, file_path, status, reviewed_at) "
+                "values (%s, 'cpr', 'x', 'approved', now()), (%s, 'first_aid', 'x', 'approved', now())", (other, other))
+    check("CPR + first aid badges don't unlock messaging", can_msg(other) is False)
+    cur.execute("update public.profiles set work_email_verified_at = now() where id = %s", (other,))
+    check("work email doesn't unlock messaging for sitters", can_msg(other) is False)
+    cur.execute("update public.profiles set work_email_verified_at = null, video_id_verified_at = now() where id = %s", (other,))
+    check("sitter with email + video ID can message", can_msg(other) is True)
+    as_user(other)
+    cur.execute("select public.get_my_account()")
+    acct = cur.fetchone()[0]
+    check("own account shows the video ID check and badge",
+          acct["video_id_verified_at"] is not None and acct["badges"] == ["email", "video_id", "cpr", "first_aid"], acct["badges"])
+    as_owner()
+    cur.execute("update public.profiles set video_id_verified_at = null, phone_verified_at = now() where id = %s", (other,))
+    check("sitter with email + phone can message", can_msg(other) is True)
+    cur.execute("update public.profiles set phone_verified_at = null where id = %s", (other,))
+    check("sitter with email + .edu can message", can_msg(sit) is True)
+    cur.execute("update public.profiles set email_verified_at = null where id = %s", (sit,))
+    check("sitter with .edu but no confirmed email can't message", can_msg(sit) is False)
+    cur.execute("update public.profiles set email_verified_at = now() where id = %s", (sit,))
+
+    as_owner()
+    check("family with only a confirmed email can't message (rule check)", can_msg(fam) is False)
+    cur.execute("update public.profiles set edu_verified_at = now() where id = %s", (fam,))
+    check(".edu doesn't unlock messaging for families", can_msg(fam) is False)
+    cur.execute("update public.profiles set edu_verified_at = null, video_id_verified_at = now() where id = %s", (fam,))
+    check("family with email + video ID can message", can_msg(fam) is True)
+    cur.execute("update public.profiles set video_id_verified_at = null where id = %s", (fam,))
     as_owner()
     cur.execute("update public.profiles set work_email_verified_at = now() where id = %s", (fam,))
     check("family with email + work email can message", can_msg(fam) is True)
@@ -438,6 +479,15 @@ with tempfile.TemporaryDirectory() as d:
     busy_match = cur.fetchone()[0]["match_id"]
     expect_svc_sk400("family without phone/work email can't send (friendly reason)",
                      "select public.message_send_check(%s, %s)", (busy, busy_match), "To message sitters")
+    # A sitter with only a confirmed email can match but not message.
+    as_owner()
+    cur.execute("update public.profiles set edu_verified_at = null where id = %s", (sit,))
+    cur.execute("insert into public.matches (family_id, sitter_id) values (%s, %s) returning id", (seed(105), sit))
+    sit_match = cur.fetchone()[0]
+    expect_svc_sk400("sitter without phone/.edu/video ID can't send (friendly reason)",
+                     "select public.message_send_check(%s, %s)", (sit, sit_match), "To message families, verify your .edu email")
+    as_owner()
+    cur.execute("update public.profiles set edu_verified_at = now() where id = %s", (sit,))
     expect_svc_sk400("can't send into someone else's match", "select public.message_send_check(%s, %s)",
                      (sit, maya_match), "no longer exists")
     expect_svc_sk400("empty message rejected", POST, (fam, maya_match, "   ", "delivered", None, [], "rules"), "type a message")

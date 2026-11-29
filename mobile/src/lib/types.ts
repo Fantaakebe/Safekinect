@@ -1,5 +1,5 @@
 export type UserRole = 'family' | 'sitter';
-export type Badge = 'email' | 'phone' | 'edu' | 'work_email' | 'cpr' | 'first_aid';
+export type Badge = 'email' | 'phone' | 'edu' | 'work_email' | 'video_id' | 'cpr' | 'first_aid';
 export type AgeGroup = 'infant' | 'toddler' | 'preschool' | 'school_age';
 export type CertificationKind = 'cpr' | 'first_aid';
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -13,6 +13,7 @@ export type Account = {
   phone_verified_at: string | null;
   edu_verified_at: string | null;
   work_email_verified_at: string | null;
+  video_id_verified_at: string | null;
   photo_path: string | null;
   neighborhood_id: string | null;
   bio: string | null;

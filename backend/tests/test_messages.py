@@ -259,7 +259,7 @@ def test_blocked_message_is_stored_for_review_but_not_returned(chat_client, chat
 
 
 def test_messaging_rule_errors_reach_the_user_and_skip_the_scam_check(chat_client, chat_db, monkeypatch):
-    chat_db.send_error = "To message sitters, verify your work email or phone number under My profile → Safety checks."
+    chat_db.send_error = "To message sitters, verify your work email or complete a video ID check. You’ll find these under My profile → Safety checks."
     called = []
     monkeypatch.setattr(messages, "check_message", lambda *a: called.append(a))
     response = send(chat_client, "hello")

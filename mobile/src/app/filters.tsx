@@ -11,8 +11,8 @@ import { useAuth } from '@/providers/AuthProvider';
 const DISTANCES = [1, 2, 5, 10];
 const FAMILY_MAX_RATES = [20, 25, 30, 35];
 const SITTER_MIN_RATES = [18, 20, 25, 30];
-const FAMILY_BADGES: Badge[] = ['phone', 'edu', 'cpr', 'first_aid'];
-const SITTER_BADGES: Badge[] = ['phone', 'work_email'];
+const FAMILY_BADGES: Badge[] = ['phone', 'edu', 'video_id', 'cpr', 'first_aid'];
+const SITTER_BADGES: Badge[] = ['phone', 'work_email', 'video_id'];
 
 function toggle<T>(list: T[] | undefined, item: T): T[] {
   const current = list ?? [];

@@ -191,6 +191,14 @@ update public.profiles p
   from seed_families f
  where p.id = ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid;
 
+-- Video ID checks (normally set by an admin after a video call).
+-- Sitters: Fatima and Sofia (not students, no phone check), Megan. Families: Nguyen, Johnson.
+-- Rachel keeps only a CPR badge, which does not unlock messaging.
+update public.profiles
+   set video_id_verified_at = now()
+ where id in (select ('5eed0000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
+                from unnest(array[5, 7, 14, 102, 110]) as n);
+
 insert into public.family_profiles (user_id, family_name, kids_ages, pets, house_rules, special_needs)
 select ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid, f.family_name, f.kids_ages, f.pets, f.house_rules, f.special_needs
   from seed_families f;
