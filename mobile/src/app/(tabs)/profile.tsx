@@ -49,6 +49,20 @@ function certState(account: Account, kind: CertificationKind): CheckState {
   return latest.status === 'pending' ? 'pending' : 'rejected';
 }
 
+/** What the user can do about messaging. Mirrors can_message() in the database. */
+function messagingStatus(account: Account): string {
+  if (account.can_message) return 'You’ve passed the checks needed to message your matches.';
+  if (account.phone_verification_enabled && !account.phone_verified_at) {
+    return 'Verify your phone number to message your matches. You can still browse and match.';
+  }
+  if (account.role === 'family') {
+    return account.phone_verification_enabled
+      ? 'To message sitters, verify your phone number or work email. You can still browse and match.'
+      : 'To message sitters, verify your work email. Phone verification is coming soon. You can still browse and match.';
+  }
+  return 'Pass at least one safety check to message your matches. You can still browse and match.';
+}
+
 export default function MyProfile() {
   const { account, refreshAccount, signOut } = useAuth();
   const [card, setCard] = useState<ProfileCard | null>(null);
@@ -113,18 +127,14 @@ export default function MyProfile() {
           ) : (
             <CheckRow
               label="Work email"
-              hint="Optional. Confirms where you work."
+              hint="Confirms where you work, and unlocks messaging."
               state={passed(account.work_email_verified_at)}
               actionLabel="Verify"
               onAction={() => router.push('/verify-extra-email?kind=work')}
             />
           )}
         </View>
-        {account.can_message ? (
-          <Banner tone="success" message="You’ve passed a safety check, so you’ll be able to message your matches." />
-        ) : (
-          <Banner message="Pass at least one safety check to message matches. You can still browse." />
-        )}
+        <Banner tone={account.can_message ? 'success' : 'info'} message={messagingStatus(account)} />
       </Section>
 
       {!isSitter && account.street_address ? (

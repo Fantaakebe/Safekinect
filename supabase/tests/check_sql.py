@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory() as d:
     acct = cur.fetchone()[0]
     check("new account starts incomplete", acct["profile_complete"] is False)
     check("new account has email badge", acct["badges"] == ["email"])
-    check("email badge alone allows messaging (phone switch off)", acct["can_message"] is True)
+    check("family with only a confirmed email can't message", acct["can_message"] is False)
 
     family_payload = {
         "photo_path": f"{fam}/photo.jpg", "neighborhood_id": "back_bay", "hourly_rate": 25,
@@ -219,11 +219,26 @@ with tempfile.TemporaryDirectory() as d:
     except psycopg.Error as e:
         check("same .edu can't verify a second account", e.sqlstate == "SK400")
 
+    def can_msg(uid):
+        as_owner()
+        cur.execute("select public.can_message(%s)", (uid,))
+        return cur.fetchone()[0]
+
+    check("sitter with confirmed email can message (sitter rule unchanged)", can_msg(other) is True)
+    as_owner()
+    cur.execute("update public.profiles set work_email_verified_at = now() where id = %s", (fam,))
+    check("family with email + work email can message", can_msg(fam) is True)
+    cur.execute("update public.profiles set work_email_verified_at = null, phone_verified_at = now() where id = %s", (fam,))
+    check("family with email + phone can message", can_msg(fam) is True)
+    cur.execute("update public.profiles set email_verified_at = null where id = %s", (fam,))
+    check("family with phone but no confirmed email can't message", can_msg(fam) is False)
+    cur.execute("update public.profiles set email_verified_at = now(), phone_verified_at = null, work_email_verified_at = now() where id = %s", (fam,))
+
     as_owner()
     cur.execute("update public.app_settings set phone_verification_enabled = true")
     as_user(fam)
     cur.execute("select public.get_my_account() -> 'can_message'")
-    check("with phone switch on, family without phone can't message", cur.fetchone()[0] is False)
+    check("with phone switch on, family without phone can't message (even with work email)", cur.fetchone()[0] is False)
 
     print("\nStep 3: deck, filters, swipes, matches")
     seed = lambda n: uuid.UUID(f"5eed0000-0000-4000-8000-{n:012d}")
@@ -250,6 +265,26 @@ with tempfile.TemporaryDirectory() as d:
     scores = [c["fit"]["score"] for c in d]
     check("deck sorted best fit first", scores == sorted(scores, reverse=True) and 0 <= min(scores) and max(scores) <= 100, scores)
     check("deck cards include distance", all(c["fit"]["miles"] is not None for c in d))
+    # Schedule coverage multiplies the score: low coverage can't score high, whatever else fits.
+    bad = [c for c in d if c["fit"]["shared_slots"] * 7 <= 2 * c["fit"]["needed_slots"]]
+    check("free for <= 2/7 of needed times never scores above 29%", all(c["fit"]["score"] <= 29 for c in bad),
+          [(c["display_name"], c["fit"]) for c in bad if c["fit"]["score"] > 29])
+    full = [c for c in d if c["fit"]["shared_slots"] == c["fit"]["needed_slots"]]
+    partial = [c for c in d if 0 < c["fit"]["shared_slots"] < c["fit"]["needed_slots"]]
+    check("full schedule coverage scores at least 40%", all(c["fit"]["score"] >= 40 for c in full))
+    # A family needing 7 times: Emily (free for 2 of them, same neighborhood) vs Fatima (free for all 7).
+    busy = new_user("family", "Busy Parent")
+    as_user(busy)
+    cur.execute("select public.save_my_profile(%s)", (json.dumps({
+        "photo_path": f"{busy}/p.jpg", "neighborhood_id": "brookline", "hourly_rate": 25,
+        "availability": [f"{d}:after_school" for d in ("mon", "tue", "wed", "thu", "fri")] + ["tue:evening", "thu:evening"],
+        "family_name": "Busy", "kids_ages": [2, 4], "street_address": "2 Test Road"}),))
+    by_name = {c["display_name"]: c["fit"] for c in deck(busy)}
+    check("nearby sitter free 2 of 7 times scores low (Emily <= 29%)",
+          by_name["Emily"]["shared_slots"] == 2 and by_name["Emily"]["score"] <= 29, by_name["Emily"])
+    check("sitter free all 7 times ranks far higher (Fatima >= 80%)",
+          by_name["Fatima"]["shared_slots"] == 7 and by_name["Fatima"]["score"] >= 80, by_name["Fatima"])
+    check("no shared times scores 0%", all(c["fit"]["score"] == 0 for c in d if c["fit"]["shared_slots"] == 0))
 
     d = deck(fam, {"max_rate": 25, "min_rate": 22})
     check("rate filter", d and all(22 <= c["hourly_rate"] <= 25 for c in d), [c["hourly_rate"] for c in d])

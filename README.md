@@ -102,7 +102,13 @@ update certifications set status = 'rejected', reviewed_at = now() where id = '<
 - Swipes are never readable by any client, so nobody can see who passed on them or who liked them before matching.
   Likes and matches are written only by `record_swipe()`, which checks both profiles.
 - Matches are visible only to the two people in them. Unmatching is permanent: neither side sees the other again.
-- The deck ranks by schedule overlap, distance between neighborhood centers, rate, kids' ages, and checks passed
-  (`fit_score()`). Distances use neighborhood centers only, never addresses.
-- `public.can_message(user_id)` is the messaging gate for step 4: at least one passed check, plus a verified phone
-  once `app_settings.phone_verification_enabled` is turned on.
+- The deck ranks by fit (`fit_score()`): the share of needed times the sitter is free for **multiplies** a score
+  built from distance, rate, kids' ages, and checks passed. Someone free for 2 of 7 needed times can never score
+  above 29%. Distances use neighborhood centers only, never addresses.
+- `public.can_message(user_id)` is the messaging gate for step 4:
+  - **Families:** confirmed email **plus** a verified phone or work email. A confirmed free email alone is too easy
+    to fake.
+  - **Sitters:** at least one passed check (for now).
+  - **Everyone:** a verified phone as well, once `app_settings.phone_verification_enabled` is turned on.
+
+  Until phone verification is on, families without a work email can browse and match but not message.
