@@ -4,7 +4,7 @@ A swipe-based app that matches families with verified babysitters. See [CLAUDE.m
 
 ```
 mobile/     React Native + Expo app (Expo Router, TypeScript)
-backend/    Python FastAPI service (.edu / work email checks; matching + scam flagging later)
+backend/    Python FastAPI service (.edu / work email checks, sending chat messages + scam check)
 supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level security)
 ```
 
@@ -13,7 +13,7 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 - [x] **Step 1: Sign-up, login, email + phone verification**
 - [x] **Step 2: Sitter and family profiles** (setup flow, edit, badges, seed data)
 - [x] **Step 3: Swipe deck with filters and matching** (ranked deck, filters, matches tab, unmatch)
-- [ ] Step 4: Chat with scam-message flagging
+- [x] **Step 4: Chat with scam-message flagging** (live chat, rules + optional AI check, rate limits)
 - [ ] Step 5: Report, block, admin review
 - [ ] Step 6: "Did you meet up?" prompt and reviews
 
@@ -58,7 +58,8 @@ somewhere else, set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
 
 ## Run the backend
 
-Needed for the optional .edu and work email checks. Everything else in the app talks to Supabase directly.
+Needed for **sending chat messages** (every message is scam-checked here first) and for the .edu and work email
+checks. Everything else in the app talks to Supabase directly.
 
 ```bash
 cd backend
@@ -71,6 +72,21 @@ cp .env.example .env          # URL, anon key, and the service_role / secret key
 
 Until `SMTP_HOST` is set in `backend/.env`, .edu and work email codes are **printed in the backend terminal**
 instead of being emailed.
+
+### Scam check on chat messages
+
+Every message is checked before it's stored or delivered:
+
+- **Blocked** (never delivered): asks for or includes a Social Security number, bank login or card number.
+- **Flagged** (delivered, the recipient sees a safety tip): fake checks and "send back the difference", upfront
+  fees, gift cards or crypto, "I'm overseas and can't meet", moving to WhatsApp/Telegram, asking for a texted code,
+  shortened links.
+- **Delivered**: everything else, including normal talk about rates, Venmo after a job, addresses and phone numbers.
+
+Built-in rules always run. For an extra AI layer, set `ANTHROPIC_API_KEY` in `backend/.env`; Claude
+(`claude-haiku-5-5` by default to keep costs low; set `SCAM_CHECK_MODEL=claude-opus-5-5` for a stronger check) then also reviews each message. **Only the message
+text is sent to Anthropic**, never names, emails or ids. If the AI layer is slow or unavailable, the rules result
+stands and chat keeps working.
 
 ## Admin tasks (until the admin screen in step 5)
 
@@ -85,6 +101,13 @@ select c.id, p.full_name, c.kind, c.file_path, c.uploaded_at
 -- Approve (adds the CPR / First aid badge) or reject one
 update certifications set status = 'approved', reviewed_at = now() where id = '<certification id>';
 update certifications set status = 'rejected', reviewed_at = now() where id = '<certification id>';
+```
+
+```sql
+-- Flagged and blocked chat messages, newest first (why they were flagged is in message_flags)
+select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
+  from messages m join message_flags f on f.message_id = m.id
+ order by m.created_at desc limit 50;
 ```
 
 ## How privacy is enforced
@@ -105,7 +128,11 @@ update certifications set status = 'rejected', reviewed_at = now() where id = '<
 - The deck ranks by fit (`fit_score()`): the share of needed times the sitter is free for **multiplies** a score
   built from distance, rate, kids' ages, and checks passed. Someone free for 2 of 7 needed times can never score
   above 29%. Distances use neighborhood centers only, never addresses.
-- `public.can_message(user_id)` is the messaging gate for step 4:
+- Chat messages are readable only by the two people in the match. Clients can't write messages directly: the backend
+  checks the messaging rule, the rate limit (20 a minute, 300 a day) and the scam check first. Blocked messages are
+  never shown to anyone, and why a message was flagged is never readable in the app. After an unmatch, nobody can
+  read the conversation, but it's kept for safety review.
+- `public.can_message(user_id)` is the messaging gate:
   - **Families:** confirmed email **plus** a verified phone or work email. A confirmed free email alone is too easy
     to fake.
   - **Sitters:** at least one passed check (for now).

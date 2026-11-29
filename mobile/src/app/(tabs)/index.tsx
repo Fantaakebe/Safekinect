@@ -90,7 +90,7 @@ export default function Deck() {
       }
       setError(null);
       const result = data as { matched: boolean; match_id?: string };
-      if (result.matched) router.push({ pathname: '/match', params: { id: card.id } });
+      if (result.matched) router.push({ pathname: '/match', params: { id: card.id, matchId: result.match_id } });
     });
   };
 

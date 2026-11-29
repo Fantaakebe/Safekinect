@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     email_from: str = "SafeKinect <no-reply@safekinect.app>"
 
+    # Optional AI layer of the scam-message check. Without a key, only the built-in rules run.
+    # Only the message text is sent to Anthropic, never names, emails or ids.
+    anthropic_api_key: str | None = None
+    scam_check_model: str = "claude-haiku-5-5"
+
 
 @lru_cache
 def get_settings() -> Settings:

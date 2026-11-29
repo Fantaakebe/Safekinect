@@ -27,6 +27,8 @@ export const colors = {
   successBg: '#E8F5EE',
   info: '#1F4E79',
   infoBg: '#EAF1F8',
+  warning: '#7A4B00',
+  warningBg: '#FFF4E0',
 };
 
 export function Screen({ children }: { children: ReactNode }) {

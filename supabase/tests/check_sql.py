@@ -377,6 +377,86 @@ with tempfile.TemporaryDirectory() as d:
     cur.execute("select public.reset_passes()")
     check("reset_passes doesn't bring back an ended match", str(fam) not in [c["id"] for c in deck(sit)])
 
+    print("\nStep 4: messages")
+    as_user(fam)
+    cur.execute("select public.get_my_matches()")
+    maya_match = next(r[0]["match_id"] for r in cur.fetchall() if r[0]["card"]["display_name"] == "Maya")
+
+    def svc(sql, args=()):
+        as_owner()
+        cur.execute("set role service_role")
+        cur.execute(sql, args)
+        return cur.fetchone()[0] if cur.description else None
+
+    POST = "select public.post_message(%s, %s, %s, %s, %s, %s, %s)"
+    check("send check returns the other member", svc("select public.message_send_check(%s, %s)", (fam, maya_match))
+          == {"recipient_id": str(seed(1))})
+    m1 = svc(POST, (fam, maya_match, "  Hi Maya! Free Tuesday?  ", "delivered", None, [], "rules"))
+    check("delivered message stored trimmed", m1["body"] == "Hi Maya! Free Tuesday?" and m1["notice"] is None)
+    m2 = svc(POST, (seed(1), maya_match, "Deposit my check and send back the rest", "flagged", "Be careful", ["payment"], "rules"))
+    check("flagged message keeps the recipient notice", m2["status"] == "flagged" and m2["notice"] == "Be careful")
+    svc(POST, (fam, maya_match, "what is your SSN", "blocked", "ignored", ["sensitive_data"], "rules"))
+
+    as_user(fam)
+    cur.execute("select body, status::text, notice from public.messages where match_id = %s order by created_at", (maya_match,))
+    rows = cur.fetchall()
+    check("match member reads delivered + flagged, never blocked",
+          [r[1] for r in rows] == ["delivered", "flagged"], rows)
+    as_user(sit)
+    cur.execute("select count(*) from public.messages")
+    check("non-member reads no messages", cur.fetchone()[0] == 0)
+    as_user(fam)
+    for stmt, label in [
+        ("select * from public.message_flags", "cannot read why messages were flagged"),
+        (f"insert into public.messages (match_id, sender_id, recipient_id, body) values ('{maya_match}', auth.uid(), '{seed(1)}', 'hi')",
+         "cannot write messages directly (skipping the scam check)"),
+        (f"select public.post_message(auth.uid(), '{maya_match}', 'hi', 'delivered', null, '{{}}', 'rules')",
+         "cannot call post_message"),
+        (f"select public.message_send_check(auth.uid(), '{maya_match}')", "cannot call message_send_check"),
+    ]:
+        try:
+            cur.execute(stmt)
+            check(label, False, "statement succeeded")
+        except psycopg.errors.InsufficientPrivilege:
+            check(label, True)
+
+    as_user(fam)
+    cur.execute("select public.get_my_matches()")
+    last = next(r[0] for r in cur.fetchall() if r[0]["match_id"] == maya_match)["last_message"]
+    check("matches list shows the latest visible message", last["body"].startswith("Deposit my check") and last["from_me"] is False)
+
+    def expect_svc_sk400(label, sql, args, contains):
+        try:
+            svc(sql, args)
+            check(label, False, "statement succeeded")
+        except psycopg.Error as e:
+            check(label, e.sqlstate == "SK400" and contains in e.diag.message_primary, f"{e.sqlstate} {e.diag.message_primary}")
+
+    # A family with only a confirmed email can match but not message.
+    as_user(busy)
+    cur.execute("select public.record_swipe(%s, true)", (seed(2),))  # Priya likes back
+    busy_match = cur.fetchone()[0]["match_id"]
+    expect_svc_sk400("family without phone/work email can't send (friendly reason)",
+                     "select public.message_send_check(%s, %s)", (busy, busy_match), "To message sitters")
+    expect_svc_sk400("can't send into someone else's match", "select public.message_send_check(%s, %s)",
+                     (sit, maya_match), "no longer exists")
+    expect_svc_sk400("empty message rejected", POST, (fam, maya_match, "   ", "delivered", None, [], "rules"), "type a message")
+
+    for i in range(18):  # the family already sent 2 (one delivered, one blocked) in the last minute -> 20
+        svc(POST, (fam, maya_match, f"msg {i}", "delivered", None, [], "rules"))
+    expect_svc_sk400("rate limit: 20 messages a minute", POST, (fam, maya_match, "one more", "delivered", None, [], "rules"),
+                     "very quickly")
+
+    # Unmatching hides the conversation but keeps it for safety review.
+    as_user(fam)
+    cur.execute("select public.unmatch(%s)", (maya_match,))
+    cur.execute("select count(*) from public.messages")
+    visible = cur.fetchone()[0]
+    as_owner()
+    cur.execute("select count(*) from public.messages where match_id is null and sender_id in (%s, %s)", (fam, seed(1)))
+    kept = cur.fetchone()[0]
+    check("after unmatch: nobody can read it, but it's kept for review", visible == 0 and kept == 21, (visible, kept))
+
     conn.close()
 
 print(f"\n{'ALL CHECKS PASSED' if not failures else f'{len(failures)} FAILED: {failures}'}")

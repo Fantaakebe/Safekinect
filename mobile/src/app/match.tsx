@@ -11,7 +11,7 @@ import type { ProfileCard } from '@/lib/types';
 
 /** Shown right after a swipe creates a match. */
 export default function MatchCelebration() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, matchId } = useLocalSearchParams<{ id: string; matchId?: string }>();
   const [card, setCard] = useState<ProfileCard | null>(null);
 
   useEffect(() => {
@@ -42,17 +42,26 @@ export default function MatchCelebration() {
           </>
         ) : null}
         <Text style={styles.note}>
-          Messaging is coming soon. Until then, contact details stay private on both sides.
+          Say hi and agree on a time to meet or video call before your first booking.
         </Text>
       </View>
+      {matchId ? (
+        <Button
+          label="Send a message"
+          onPress={() =>
+            router.replace({ pathname: '/chat/[matchId]', params: { matchId, otherId: id, name: card?.display_name } })
+          }
+        />
+      ) : null}
       <Button
         label="See my matches"
+        variant={matchId ? 'secondary' : 'primary'}
         onPress={() => {
           router.back();
           router.navigate('/matches');
         }}
       />
-      <Button label="Keep swiping" variant="secondary" onPress={() => router.back()} />
+      <Button label="Keep swiping" variant="link" onPress={() => router.back()} />
     </Screen>
   );
 }

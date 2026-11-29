@@ -76,7 +76,7 @@ export default function Matches() {
           {matches.length > 0 ? (
             <Banner
               tone="info"
-              message="You both said you’re interested. Messaging is coming soon — contact details stay private until then."
+              message="Tap a match to chat. Every message is checked for common scams, and you’ll see a warning if something looks off."
             />
           ) : null}
         </View>
@@ -95,9 +95,14 @@ export default function Matches() {
       }
       renderItem={({ item }) => (
         <Pressable
-          onPress={() => router.push({ pathname: '/profile/[id]', params: { id: item.card.id, matchId: item.match_id } })}
+          onPress={() =>
+            router.push({
+              pathname: '/chat/[matchId]',
+              params: { matchId: item.match_id, otherId: item.card.id, name: item.card.display_name },
+            })
+          }
           accessibilityRole="button"
-          accessibilityLabel={`${item.card.display_name}, ${neighborhoodText(item.card)}, ${matchedWhen(item.matched_at)}`}
+          accessibilityLabel={`Chat with ${item.card.display_name}, ${neighborhoodText(item.card)}`}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
         >
           <ProfilePhoto path={item.card.photo_path} name={item.card.display_name} style={styles.avatar} />
@@ -105,10 +110,19 @@ export default function Matches() {
             <Text style={styles.name} numberOfLines={1}>
               {item.card.display_name}
             </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {neighborhoodText(item.card)}
-            </Text>
-            <Text style={styles.when}>{matchedWhen(item.matched_at)}</Text>
+            {item.last_message ? (
+              <Text style={styles.meta} numberOfLines={1}>
+                {item.last_message.from_me ? 'You: ' : ''}
+                {item.last_message.body}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {neighborhoodText(item.card)}
+                </Text>
+                <Text style={styles.when}>{matchedWhen(item.matched_at)} · Say hi!</Text>
+              </>
+            )}
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>

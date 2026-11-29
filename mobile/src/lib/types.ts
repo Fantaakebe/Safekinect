@@ -83,7 +83,25 @@ export type Fit = {
 
 export type DeckCard = ProfileCard & { fit: Fit };
 
-export type Match = { match_id: string; matched_at: string; card: ProfileCard };
+export type Match = {
+  match_id: string;
+  matched_at: string;
+  card: ProfileCard;
+  last_message: { body: string; from_me: boolean; created_at: string } | null;
+};
+
+/** A chat message. Blocked messages never reach the app. */
+export type ChatMessage = {
+  id: string;
+  match_id: string | null;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  status: 'delivered' | 'flagged';
+  /** Safety tip for the recipient of a flagged message. */
+  notice: string | null;
+  created_at: string;
+};
 
 /** Optional swipe-deck filters. Unset fields mean "any". */
 export type DeckFilters = {

@@ -49,7 +49,7 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <Banner message={error} />
-      {matchId && card ? <Banner tone="success" message="You matched! Messaging is coming soon." /> : null}
+      {matchId && card ? <Banner tone="success" message="You matched with each other." /> : null}
       {card ? <ProfileDetails card={card} /> : !error ? <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} /> : null}
       {matchId && card ? <Button label="Unmatch" variant="link" onPress={confirmUnmatch} loading={unmatching} /> : null}
     </Screen>

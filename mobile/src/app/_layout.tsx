@@ -63,6 +63,7 @@ function RootNavigator() {
         <Stack.Screen name="verify-phone" options={{ presentation: 'modal' }} />
         <Stack.Screen name="filters" options={{ ...withHeader('Filters'), presentation: 'modal' }} />
         <Stack.Screen name="match" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="chat/[matchId]" options={withHeader('Chat')} />
       </Stack.Protected>
 
       {/* Reachable signed in or out: the email confirmation link lands here. */}
