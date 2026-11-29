@@ -1,0 +1,101 @@
+# SafeKinect
+
+A swipe-based app that matches families with verified babysitters. See [CLAUDE.md](CLAUDE.md) for the product overview.
+
+```
+mobile/     React Native + Expo app (Expo Router, TypeScript)
+backend/    Python FastAPI service (.edu / work email checks; matching + scam flagging later)
+supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level security)
+```
+
+## Status
+
+- [x] **Step 1: Sign-up, login, email + phone verification**
+- [x] **Step 2: Sitter and family profiles** (setup flow, edit, browse list, badges, seed data)
+- [ ] Step 3: Swipe deck with filters and matching
+- [ ] Step 4: Chat with scam-message flagging
+- [ ] Step 5: Report, block, admin review
+- [ ] Step 6: "Did you meet up?" prompt and reviews
+
+## One-time Supabase setup
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. **Database:** open *SQL Editor* and run each file in `supabase/migrations/` in order (oldest first).
+3. **Test data (optional):** run `supabase/seed.sql` to add 15 sitters and 15 families.
+   Remove them any time with `supabase/seed_cleanup.sql`.
+4. **Email confirmation:** *Authentication → Sign In / Providers → Email*: keep it enabled with **Confirm email** on.
+   The default "Confirm your signup" email works as-is; no template changes needed.
+5. **Redirect URLs:** *Authentication → URL Configuration*:
+   - **Site URL:** `safekinect://auth/callback`
+   - **Redirect URLs:** add both `exp://**` (Expo Go during development) and `safekinect://**` (development and
+     store builds).
+6. **Phone verification is off** during development. When an SMS provider is ready: enable
+   *Authentication → Sign In / Providers → Phone*, connect Twilio, then run
+   `update public.app_settings set phone_verification_enabled = true;` in the SQL Editor.
+7. Before real users: Supabase's built-in email sender only sends a few emails an hour. Set up custom SMTP under
+   *Authentication → Emails → SMTP settings* (Resend and Postmark both have free tiers).
+
+### Confirmation links during development
+
+Open the confirmation email **on the phone running the app** so the link reopens SafeKinect and signs you in.
+If you open it on your computer instead, the browser shows an error page, but your email is still confirmed:
+go back to the app and sign in with your password.
+
+## Run the mobile app
+
+```bash
+cd mobile
+cp .env.example .env          # fill in your project URL and anon/publishable key
+npm install
+npx expo start                # scan the QR code with Expo Go
+npm run typecheck && npm run lint
+```
+
+In development the app finds the backend automatically at port 8000 on the computer running Expo. To point it
+somewhere else, set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
+
+## Run the backend
+
+Needed for the optional .edu and work email checks. Everything else in the app talks to Supabase directly.
+
+```bash
+cd backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env          # URL, anon key, and the service_role / secret key
+.venv/bin/uvicorn app.main:app --reload --host 0.0.0.0   # 0.0.0.0 so your phone can reach it
+.venv/bin/pytest                                          # API tests
+.venv/bin/python ../supabase/tests/check_sql.py           # database tests on a throwaway local Postgres
+```
+
+Until `SMTP_HOST` is set in `backend/.env`, .edu and work email codes are **printed in the backend terminal**
+instead of being emailed.
+
+## Admin tasks (until the admin screen in step 5)
+
+Run these in the Supabase SQL Editor.
+
+```sql
+-- See certificates waiting for review (open the file under Storage → certifications → <user id>/)
+select c.id, p.full_name, c.kind, c.file_path, c.uploaded_at
+  from certifications c join profiles p on p.id = c.user_id
+ where c.status = 'pending' order by c.uploaded_at;
+
+-- Approve (adds the CPR / First aid badge) or reject one
+update certifications set status = 'approved', reviewed_at = now() where id = '<certification id>';
+update certifications set status = 'rejected', reviewed_at = now() where id = '<certification id>';
+```
+
+## How privacy is enforced
+
+- Email addresses and phone numbers stay in Supabase Auth's private `auth.users` table. `public.profiles` stores
+  only *whether* each check passed.
+- Every table is readable only by its owner. Other people's profiles are only ever read through the database
+  function `build_card()`, which returns public card fields. It never includes street addresses, emails, phone
+  numbers, or reference contact details.
+- Family street addresses live in their own owner-only table, `family_addresses`.
+- All profile writes go through `save_my_profile()`, which validates input. Badges (email, phone, .edu, work email,
+  CPR, first aid) are set only by the database, the backend, or an admin, so nobody can mark themselves verified.
+- Photos and certificates are in private storage buckets. Photos are shown through signed links that expire after
+  an hour, and certificate files are visible only to their owner.
+- `public.can_message(user_id)` is the messaging gate for step 4: at least one passed check, plus a verified phone
+  once `app_settings.phone_verification_enabled` is turned on.

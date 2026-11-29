@@ -1,0 +1,168 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ProfileCardView } from '@/components/ProfileCardView';
+import { Banner, Button, colors, Section } from '@/components/ui';
+import { supabase } from '@/lib/supabase';
+import type { Account, CertificationKind, ProfileCard } from '@/lib/types';
+import { useAuth } from '@/providers/AuthProvider';
+
+type CheckState = 'passed' | 'pending' | 'rejected' | 'todo';
+
+function CheckRow({
+  label,
+  hint,
+  state,
+  actionLabel,
+  onAction,
+}: {
+  label: string;
+  hint?: string;
+  state: CheckState;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const icon = { passed: 'checkmark-circle', pending: 'time', rejected: 'alert-circle', todo: 'ellipse-outline' }[state];
+  const tint = { passed: colors.success, pending: colors.info, rejected: colors.danger, todo: colors.muted }[state];
+  const status = { passed: 'Passed', pending: 'Pending review', rejected: 'Not approved — please upload again', todo: '' }[state];
+  return (
+    <View style={styles.row} accessibilityLabel={`${label}: ${status || 'not done'}`}>
+      <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={24} color={tint} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {status ? <Text style={[styles.rowHint, { color: tint }]}>{status}</Text> : null}
+        {hint && state === 'todo' ? <Text style={styles.rowHint}>{hint}</Text> : null}
+      </View>
+      {actionLabel && onAction && state !== 'passed' && state !== 'pending' ? (
+        <Button label={actionLabel} variant="link" onPress={onAction} />
+      ) : null}
+    </View>
+  );
+}
+
+function certState(account: Account, kind: CertificationKind): CheckState {
+  const latest = account.certifications.find((c) => c.kind === kind);
+  if (account.certifications.some((c) => c.kind === kind && c.status === 'approved')) return 'passed';
+  if (!latest) return 'todo';
+  return latest.status === 'pending' ? 'pending' : 'rejected';
+}
+
+export default function MyProfile() {
+  const { account, refreshAccount, signOut } = useAuth();
+  const [card, setCard] = useState<ProfileCard | null>(null);
+
+  // Refresh when the tab is focused, e.g. after verifying something.
+  useFocusEffect(
+    useCallback(() => {
+      refreshAccount().catch(() => undefined);
+    }, [refreshAccount]),
+  );
+
+  // Preview exactly what other people see, straight from the database.
+  useEffect(() => {
+    if (!account) return;
+    supabase.rpc('profile_card', { p_target: account.id }).then(({ data }) => data && setCard(data as ProfileCard));
+  }, [account]);
+
+  if (!account) return null;
+  const isSitter = account.role === 'sitter';
+  const passed = (at: string | null): CheckState => (at ? 'passed' : 'todo');
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Section title="How others see you" hint="Tap your card to see your full profile.">
+        {card ? <ProfileCardView card={card} onPress={() => router.push(`/profile/${account.id}`)} /> : null}
+        <Button label="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
+      </Section>
+
+      <Section title="Safety checks" hint="Your profile shows exactly which of these you’ve passed.">
+        <View style={styles.panel}>
+          <CheckRow label="Email confirmed" state={passed(account.email_verified_at)} />
+          {account.phone_verification_enabled || account.phone_verified_at ? (
+            <CheckRow
+              label="Phone number"
+              state={passed(account.phone_verified_at)}
+              actionLabel="Verify"
+              onAction={() => router.push('/verify-phone')}
+            />
+          ) : null}
+          {isSitter ? (
+            <>
+              <CheckRow
+                label=".edu email"
+                hint="Optional, for current students."
+                state={passed(account.edu_verified_at)}
+                actionLabel="Verify"
+                onAction={() => router.push('/verify-extra-email?kind=edu')}
+              />
+              <CheckRow
+                label="CPR certification"
+                state={certState(account, 'cpr')}
+                actionLabel="Upload"
+                onAction={() => router.push('/certifications?kind=cpr')}
+              />
+              <CheckRow
+                label="First aid certification"
+                state={certState(account, 'first_aid')}
+                actionLabel="Upload"
+                onAction={() => router.push('/certifications?kind=first_aid')}
+              />
+            </>
+          ) : (
+            <CheckRow
+              label="Work email"
+              hint="Optional. Confirms where you work."
+              state={passed(account.work_email_verified_at)}
+              actionLabel="Verify"
+              onAction={() => router.push('/verify-extra-email?kind=work')}
+            />
+          )}
+        </View>
+        {account.can_message ? (
+          <Banner tone="success" message="You’ve passed a safety check, so you’ll be able to message your matches." />
+        ) : (
+          <Banner message="Pass at least one safety check to message matches. You can still browse." />
+        )}
+      </Section>
+
+      {!isSitter && account.street_address ? (
+        <Section title="Private details" hint="Only you can see this. Other people see your neighborhood only.">
+          <View style={styles.panel}>
+            <Text style={styles.rowLabel}>{account.street_address}</Text>
+          </View>
+        </Section>
+      ) : null}
+
+      {isSitter && account.references.length > 0 ? (
+        <Section title="Your references" hint="Their emails are private. Others only see how many you’ve listed.">
+          <View style={styles.panel}>
+            {account.references.map((r) => (
+              <Text key={r.email} style={styles.rowHint}>
+                {r.name} · {r.email} · {r.confirmed ? 'Confirmed' : 'Not confirmed yet'}
+              </Text>
+            ))}
+          </View>
+        </Section>
+      ) : null}
+
+      <Button label="Sign out" variant="secondary" onPress={signOut} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 24, paddingBottom: 40 },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 12,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  rowLabel: { fontSize: 16, color: colors.text },
+  rowHint: { fontSize: 13, color: colors.muted },
+});
