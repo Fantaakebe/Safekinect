@@ -23,7 +23,10 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 2. **Database:** open *SQL Editor* and run each file in `supabase/migrations/` in order (oldest first).
 3. **Test data (optional):** run `supabase/seed.sql` to add 15 sitters and 15 families.
    Remove them any time with `supabase/seed_cleanup.sql`. Seed sitters have approved placeholder photos (the app
-   shows initials), except **Nadia**, whose photo is waiting for review so you can try approving it in the Admin tab. A few seed profiles automatically like anyone who likes
+   shows initials), except **Nadia**, whose photo is waiting for review so you can try approving it in the Admin tab.
+   If you loaded the seed before photo approval was added (seed sitters missing from Discover, or Nadia not in
+   *Admin → Profile photos*), run `supabase/seed_photos.sql` once. It's safe to rerun, and it resets Nadia's photo
+   to waiting for review. A few seed profiles automatically like anyone who likes
    them, so you can see a match right away: sitters **Maya, Priya, Fatima, Rachel** and the **Patel, Nguyen, Cohen,
    Garcia** families.
 4. **Email confirmation:** *Authentication → Sign In / Providers → Email*: keep it enabled with **Confirm email** on.

@@ -643,6 +643,29 @@ with tempfile.TemporaryDirectory() as d:
     check("admin sees the video ID request with an email to contact",
           any(v["id"] == str(f5) and v["email"].endswith("@test.dev") for v in q["video_requests"]))
     check("admin sees photos waiting for review", any(p["id"] == str(f5) for p in q["photos"]))
+    check("seed: admin sees Nadia's photo waiting for review", any(p["id"] == str(seed(15)) for p in q["photos"]),
+          [p["display_name"] for p in q["photos"]])
+
+    # Seed loaded before photo approval existed (no sitter photos): seed_photos.sql brings it up to date.
+    as_owner()
+    cur.execute("update public.profiles set photo_path = null, photo_reviewed_at = null, photo_rejected_at = null"
+                " where role = 'sitter' and id::text like '5eed%%'")
+    as_user(admin)
+    cur.execute("select public.admin_queue() -> 'photos'")
+    check("old seed (no photos): Nadia missing from the queue", all(p["id"] != str(seed(15)) for p in cur.fetchone()[0]))
+    for run in (1, 2):
+        as_owner()
+        cur.execute((REPO / "supabase/seed_photos.sql").read_text())
+        while cur.description is None and cur.nextset():
+            pass  # skip the UPDATE results to reach the final check query
+        summary = dict((r[0], r[1]) for r in cur.fetchall())
+        check(f"seed_photos.sql run {run}: 14 approved, 1 waiting",
+              summary == {"approved": 14, "waiting for review": 1}, summary)
+    as_user(admin)
+    cur.execute("select public.admin_queue() -> 'photos'")
+    check("after seed_photos.sql: Nadia's photo is in the queue", any(p["id"] == str(seed(15)) for p in cur.fetchone()[0]))
+    check("after seed_photos.sql: seed sitters back in the deck", len([c for c in deck(busy) if c["id"].startswith("5eed")]) >= 1)
+    as_user(admin)
     expect_sk400("admins can't put themselves on hold", "select public.admin_set_suspended(auth.uid(), true)")
 
     cur.execute("select public.admin_set_video_id(%s, true)", (f5,))
