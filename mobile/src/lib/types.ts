@@ -109,6 +109,16 @@ export type Match = {
   };
 };
 
+/** A match that ended after you both met: you can still review each other until review_until. */
+export type ReviewWindow = {
+  match_id: string;
+  ended_at: string;
+  review_until: string;
+  /** Name and approved photo only: the full profile isn't shown after an unmatch. */
+  person: { id: string; role: UserRole; display_name: string; photo_path: string | null };
+  my_review: Match['meetup']['my_review'];
+};
+
 /** A visible review on someone's profile. */
 export type Review = {
   id: string;

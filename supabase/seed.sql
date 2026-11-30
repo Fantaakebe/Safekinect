@@ -3,7 +3,9 @@
 -- Run in the Supabase SQL Editor AFTER all migrations. Every seed account:
 --   * uses an @example.com email and has NO password, so nobody can sign in as it;
 --   * is tagged raw_app_meta_data.seed = true, so supabase/seed_cleanup.sql removes them all;
---   * has no photo (the app shows initials instead).
+--   * families have no photo; sitters have a placeholder photo path with no real file, so the app shows
+--     initials. Sitters 1-14 have an approved photo. Nadia's (sitter 15) is waiting for review: she stays
+--     out of Discover until you approve her photo in the Admin tab.
 -- A few seed profiles automatically like you back (see the end of this file).
 -- Certification badges on seed sitters point at no real file; they exist only
 -- so you can see how approved badges look.
@@ -190,6 +192,16 @@ update public.profiles p
        work_email_verified_at = case when f.work then now() end
   from seed_families f
  where p.id = ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid;
+
+-- Sitter photos: a placeholder path (no real file). Two steps, because a new photo clears its approval.
+update public.profiles
+   set photo_path = id::text || '/seed-placeholder.jpg'
+ where role = 'sitter' and id::text like '5eed%';
+-- Approved by an admin, except Nadia (sitter 15), whose photo is waiting for review.
+update public.profiles
+   set photo_reviewed_at = now()
+ where role = 'sitter' and id::text like '5eed%'
+   and id <> '5eed0000-0000-4000-8000-000000000015'::uuid;
 
 -- Video ID checks (normally set by an admin after a video call).
 -- Sitters: Fatima and Sofia (not students, no phone check), Megan. Families: Nguyen, Johnson.

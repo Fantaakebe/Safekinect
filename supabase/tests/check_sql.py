@@ -124,7 +124,8 @@ with tempfile.TemporaryDirectory() as d:
 
     cur.execute("select public.browse_profiles(100, 0)")
     cards = [r[0] for r in cur.fetchall()]
-    check("family browses exactly the 15 sitters", len(cards) == 15 and all(c["role"] == "sitter" for c in cards))
+    check("family browses the 14 seed sitters with an approved photo", len(cards) == 14 and all(c["role"] == "sitter" for c in cards), len(cards))
+    check("seed: Nadia (photo waiting for review) isn't listed", all(c["display_name"] != "Nadia" for c in cards))
     blob = json.dumps(cards)
     check("sitter cards contain no emails", "@" not in blob, blob[:200])
     maya = next(c for c in cards if c["display_name"] == "Maya")
@@ -299,8 +300,44 @@ with tempfile.TemporaryDirectory() as d:
     as_owner()
     cur.execute("update public.app_settings set phone_verification_enabled = false")
 
+    print("\nPhoto approval")
+    def card_of(viewer, target):
+        as_user(viewer)
+        cur.execute("select public.profile_card(%s)", (target,))
+        return cur.fetchone()[0]
+    def photo_status(uid):
+        as_user(uid)
+        cur.execute("select public.get_my_account() ->> 'photo_status'")
+        return cur.fetchone()[0]
+
+    check("new sitter photo is waiting for review", photo_status(sit) == "pending")
+    check("sitter waiting for photo approval isn't in the deck", all(c["id"] != str(sit) for c in deck(fam)))
+    check("seed: Nadia isn't in the deck", all(c["id"] != str(seed(15)) for c in deck(fam)))
+    check("sitter waiting for photo approval can't be opened", card_of(fam, sit) is None)
+    as_user(fam)
+    expect_sk400("can't swipe on a sitter waiting for photo approval", "select public.record_swipe(%s, true)", (sit,))
+    check("sitter still sees their own card and photo", (card_of(sit, sit) or {}).get("photo_path") == f"{sit}/p.jpg")
+    check("family waiting for photo approval is still in the sitter's deck", any(c["id"] == str(fam) for c in deck(sit)))
+    check("unapproved family photo is hidden from others", card_of(sit, fam)["photo_path"] is None)
+    check("family sees their own photo", card_of(fam, fam)["photo_path"] == f"{fam}/photo.jpg")
+    as_owner()
+    cur.execute("update public.profiles set photo_reviewed_at = now() where id in (%s, %s)", (sit, fam))
+    check("approved sitter photo: in the deck", any(c["id"] == str(sit) for c in deck(fam)))
+    check("approved photos are shown to others", card_of(fam, sit)["photo_path"] == f"{sit}/p.jpg"
+          and card_of(sit, fam)["photo_path"] == f"{fam}/photo.jpg")
+    as_owner()
+    cur.execute("update public.profiles set photo_path = %s where id = %s", (f"{sit}/new.jpg", sit))
+    check("a new photo needs a new review", photo_status(sit) == "pending" and all(c["id"] != str(sit) for c in deck(fam)))
+    as_owner()
+    cur.execute("update public.profiles set photo_path = %s, photo_reviewed_at = null where id = %s", (f"{sit}/p.jpg", sit))
+    cur.execute("update public.profiles set photo_reviewed_at = now() where id = %s", (sit,))
+    as_owner()
+    cur.execute("select count(*) from public.profiles where photo_path is not null and photo_reviewed_at is null"
+                " and id::text like '5eed%%'")
+    check("seed: exactly one photo waiting for review (Nadia)", cur.fetchone()[0] == 1)
+
     d = deck(fam)
-    check("family deck has the 16 complete sitters", len(d) == 16 and all(c["role"] == "sitter" for c in d), len(d))
+    check("family deck has the 15 complete sitters with approved photos", len(d) == 15 and all(c["role"] == "sitter" for c in d), len(d))
     blob = json.dumps(d)
     check("deck cards contain no emails or addresses", "@" not in blob and "Seed Test Street" not in blob)
     scores = [c["fit"]["score"] for c in d]
@@ -727,6 +764,48 @@ with tempfile.TemporaryDirectory() as d:
     check("seed: Grace's card shows her rating (5.0 from 1 review)", grace["count"] == 1 and float(grace["average"]) == 5.0, grace)
     check("no reviews: rating count 0", card_for(busy, seed(12))["rating"]["count"] == 0)
 
+    print("\nReviews after an unmatch or block")
+    def windows(uid):
+        as_user(uid)
+        cur.execute("select public.get_review_windows()")
+        return [r[0] for r in cur.fetchall()]
+    as_user(f5)
+    cur.execute("select public.unmatch(%s)", (maya_match5,))
+    w = windows(f5)
+    check("unmatch after both met: review window for 14 days",
+          len(w) == 1 and w[0]["match_id"] == maya_match5 and w[0]["person"]["display_name"] == "Maya"
+          and w[0]["my_review"]["rating"] == 4, w)
+    check("review window shows the other side too", [x["match_id"] for x in windows(seed(1))] == [maya_match5])
+    check("review window has no emails or contact details", "@" not in json.dumps(w))
+    r1c = svc(REVIEW, (f5, maya_match5, 3, "Still great with our son", "visible", []))
+    check("can edit your review after the unmatch", r1c["id"] == r1["id"] and r1c["rating"] == 3)
+    r2b = svc(REVIEW, (seed(1), maya_match5, 3, "Kind family", "visible", []))
+    check("the other person can review after the unmatch", r2b["id"] == r2["id"] and r2b["status"] == "visible")
+    as_owner()
+    cur.execute("update public.review_windows set ended_at = now() - interval '15 days' where match_id = %s", (maya_match5,))
+    expect_svc_sk400("no reviews more than 14 days after the unmatch", REVIEW,
+                     (f5, maya_match5, 5, None, "visible", []), "14 days")
+    check("expired review window isn't listed", windows(f5) == [])
+    as_owner()
+    cur.execute("update public.review_windows set ended_at = now() where match_id = %s", (maya_match5,))
+    as_user(seed(1))
+    cur.execute("select public.block_user(%s)", (f5,))
+    expect_svc_sk400("no reviews after a block (blocked person)", "select public.review_check(%s, %s)",
+                     (f5, maya_match5), "isn’t available")
+    expect_svc_sk400("no reviews after a block (blocker)", "select public.review_check(%s, %s)",
+                     (seed(1), maya_match5), "isn’t available")
+    check("blocked pair has no review window", windows(f5) == [] and windows(seed(1)) == [])
+    as_user(busy)
+    cur.execute("select public.get_reviews(%s)", (seed(1),))
+    check("reviews written before a block stay on the profile",
+          any(r["comment"] == "Still great with our son" for r in [x[0] for x in cur.fetchall()]))
+
+    fatima_match = swipe(f5, seed(5))["match_id"]
+    as_user(f5)
+    cur.execute("select public.unmatch(%s)", (fatima_match,))
+    expect_svc_sk400("unmatch without both meeting: no review", "select public.review_check(%s, %s)",
+                     (f5, fatima_match), "no longer exists")
+
     print("\nAdmin accounts are hidden from families and sitters")
     f6 = new_user("family", "Admin Hide Tester")
     as_user(f6)
@@ -785,6 +864,12 @@ with tempfile.TemporaryDirectory() as d:
     as_owner()
     cur.execute("delete from public.admins where user_id = %s", (rachel,))
     check("no longer an admin: shown again", card_for(busy, rachel) is not None and rachel_match in match_ids(f6))
+
+    as_user(f6)
+    cur.execute("select public.block_user(%s)", (rachel,))
+    expect_svc_sk400("block ends a match where both met: no review", "select public.review_check(%s, %s)",
+                     (f6, rachel_match), "no longer exists")
+    check("block leaves no review window", windows(f6) == [] and windows(rachel) == [])
 
 
     conn.close()

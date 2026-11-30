@@ -53,6 +53,28 @@ function certState(account: Account, kind: CertificationKind): CheckState {
   return latest.status === 'pending' ? 'pending' : 'rejected';
 }
 
+/** Where the profile photo stands in review, and what it means for being found. Null when there's nothing to say. */
+function photoNote(account: Account): string | null {
+  const status = account.photo_status;
+  if (account.role === 'sitter') {
+    if (status === 'approved') return null;
+    if (status === 'rejected') {
+      return 'Your profile photo wasn’t approved, so families can’t find you in Discover yet. Please upload a clear, recent photo of your face under Edit profile, and we’ll review it again.';
+    }
+    if (status === 'pending') {
+      return 'Your photo is waiting for review by the SafeKinect team, usually within a day. Families can’t find you in Discover until it’s approved. If it isn’t approved, we’ll remove it and ask you for a clear, recent photo of your face.';
+    }
+    return 'Add a clear, recent photo of your face under Edit profile. Families can find you in Discover once the SafeKinect team approves it.';
+  }
+  if (status === 'rejected') {
+    return 'Your family photo wasn’t approved, so we removed it. You can upload another under Edit profile; please don’t show children’s faces. Sitters can still find you without a photo.';
+  }
+  if (status === 'pending') {
+    return 'Your family photo is waiting for review. Sitters can still find you in the meantime, and your photo will show once it’s approved.';
+  }
+  return null;
+}
+
 export default function MyProfile() {
   const { account, refreshAccount, signOut } = useAuth();
   const [card, setCard] = useState<ProfileCard | null>(null);
@@ -102,16 +124,7 @@ export default function MyProfile() {
           message="Your account is on hold while we review a report. You can’t swipe or send messages, and others can’t see your profile for now. We’ll be in touch by email."
         />
       ) : null}
-      {account.photo_status === 'rejected' ? (
-        <Banner
-          tone="info"
-          message={
-            isSitter
-              ? 'Your profile photo wasn’t approved. Please upload a clear, recent photo of your face under Edit profile.'
-              : 'Your profile photo wasn’t approved. Please upload a family photo that doesn’t show children’s faces under Edit profile.'
-          }
-        />
-      ) : null}
+      <Banner tone="info" message={photoNote(account)} />
       <Banner message={error} />
       <Section title="How others see you" hint="Tap your card to see your full profile.">
         {card ? <ProfileCardView card={card} onPress={() => router.push(`/profile/${account.id}`)} /> : null}

@@ -18,17 +18,52 @@ import { Banner, Button, colors } from "@/components/ui";
 import { friendlyError } from "@/lib/errors";
 import { signedPhotoUrls } from "@/lib/files";
 import { supabase } from "@/lib/supabase";
-import type { Match } from "@/lib/types";
+import type { Match, ReviewWindow } from "@/lib/types";
 import { useAuth } from "@/providers/AuthProvider";
 
-async function fetchMatches(): Promise<Match[]> {
-  const { data, error } = await supabase.rpc("get_my_matches");
-  if (error) throw error;
-  const list = (data ?? []) as Match[];
+async function fetchMatches(): Promise<{
+  list: Match[];
+  windows: ReviewWindow[];
+}> {
+  const [matches, ended] = await Promise.all([
+    supabase.rpc("get_my_matches"),
+    supabase.rpc("get_review_windows"),
+  ]);
+  if (matches.error) throw matches.error;
+  const list = (matches.data ?? []) as Match[];
+  // Ended matches are a bonus: if they fail to load, still show the matches.
+  const windows = ended.error ? [] : ((ended.data ?? []) as ReviewWindow[]);
   await signedPhotoUrls(
-    list.map((m) => m.card.photo_path).filter((p): p is string => !!p),
+    [
+      ...list.map((m) => m.card.photo_path),
+      ...windows.map((w) => w.person.photo_path),
+    ].filter((p): p is string => !!p),
   ).catch(() => undefined);
-  return list;
+  return { list, windows };
+}
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function openReview(
+  matchId: string,
+  name: string,
+  myReview: Match["meetup"]["my_review"],
+) {
+  router.push({
+    pathname: "/review",
+    params: {
+      matchId,
+      name,
+      ...(myReview
+        ? { rating: String(myReview.rating), comment: myReview.comment ?? "" }
+        : {}),
+    },
+  });
 }
 
 function matchedWhen(iso: string): string {
@@ -49,15 +84,17 @@ export default function MatchesTab() {
 function Matches() {
   const { account } = useAuth();
   const [matches, setMatches] = useState<Match[] | null>(null);
+  const [windows, setWindows] = useState<ReviewWindow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
     () =>
       fetchMatches().then(
-        (list) => {
+        ({ list, windows: ended }) => {
           setError(null);
           setMatches(list);
+          setWindows(ended);
         },
         () => {
           setError("We couldn’t load your matches. Pull down to try again.");
@@ -101,6 +138,7 @@ function Matches() {
       ListHeaderComponent={
         <View style={{ gap: 8, marginBottom: 8 }}>
           <Banner message={error} />
+          {windows.length > 0 ? <EndedMatches windows={windows} /> : null}
           {matches.length > 0 ? (
             <Banner
               tone="info"
@@ -110,7 +148,7 @@ function Matches() {
         </View>
       }
       ListEmptyComponent={
-        !error ? (
+        !error && windows.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons
               name="heart-outline"
@@ -196,20 +234,7 @@ function Meetup({
   const { meetup, card } = match;
   const name = card.display_name;
 
-  const openReview = () =>
-    router.push({
-      pathname: "/review",
-      params: {
-        matchId: match.match_id,
-        name,
-        ...(meetup.my_review
-          ? {
-              rating: String(meetup.my_review.rating),
-              comment: meetup.my_review.comment ?? "",
-            }
-          : {}),
-      },
-    });
+  const review = () => openReview(match.match_id, name, meetup.my_review);
 
   const answer = async (met: boolean) => {
     setBusy(true);
@@ -223,7 +248,7 @@ function Meetup({
       return;
     }
     onChanged();
-    if ((data as { both_met: boolean } | null)?.both_met) openReview();
+    if ((data as { both_met: boolean } | null)?.both_met) review();
   };
 
   if (meetup.ask) {
@@ -260,7 +285,7 @@ function Meetup({
           <Text style={styles.meetupNote}>Waiting for approval</Text>
         ) : null}
         <Pressable
-          onPress={openReview}
+          onPress={review}
           accessibilityRole="button"
           hitSlop={8}
           style={{ marginLeft: "auto" }}
@@ -277,7 +302,7 @@ function Meetup({
           You both met up. How did it go?
         </Text>
         <Pressable
-          onPress={openReview}
+          onPress={review}
           accessibilityRole="button"
           style={[styles.pill, styles.pillPrimary]}
         >
@@ -298,7 +323,65 @@ function Meetup({
   return null;
 }
 
+/** Matches that ended after you both met: you can still review each other for 14 days. */
+function EndedMatches({ windows }: { windows: ReviewWindow[] }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.sectionTitle}>Ended matches you can review</Text>
+      {windows.map((w) => {
+        const name = w.person.display_name;
+        return (
+          <View key={w.match_id} style={[styles.card, styles.row]}>
+            <ProfilePhoto
+              path={w.person.photo_path}
+              name={name}
+              style={styles.smallAvatar}
+            />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              {w.my_review ? (
+                <View style={styles.meetupRow}>
+                  <Stars value={w.my_review.rating} size={14} />
+                  {w.my_review.status === "pending" ? (
+                    <Text style={styles.meetupNote}>Waiting for approval</Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <Text style={styles.meetupNote}>
+                You can {w.my_review ? "edit your review" : "leave a review"}{" "}
+                until {shortDate(w.review_until)}.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => openReview(w.match_id, name, w.my_review)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                w.my_review
+                  ? `Edit your review of ${name}`
+                  : `Leave a review for ${name}`
+              }
+              style={
+                w.my_review ? styles.pill : [styles.pill, styles.pillPrimary]
+              }
+            >
+              <Text
+                style={w.my_review ? styles.pillText : styles.pillPrimaryText}
+              >
+                {w.my_review ? "Edit" : "Review"}
+              </Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text },
+  smallAvatar: { width: 48, height: 48, borderRadius: 24 },
   list: { padding: 16, paddingBottom: 32 },
   card: {
     backgroundColor: colors.surface,

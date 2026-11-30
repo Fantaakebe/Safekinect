@@ -22,7 +22,8 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **Database:** open *SQL Editor* and run each file in `supabase/migrations/` in order (oldest first).
 3. **Test data (optional):** run `supabase/seed.sql` to add 15 sitters and 15 families.
-   Remove them any time with `supabase/seed_cleanup.sql`. A few seed profiles automatically like anyone who likes
+   Remove them any time with `supabase/seed_cleanup.sql`. Seed sitters have approved placeholder photos (the app
+   shows initials), except **Nadia**, whose photo is waiting for review so you can try approving it in the Admin tab. A few seed profiles automatically like anyone who likes
    them, so you can see a match right away: sitters **Maya, Priya, Fatima, Rachel** and the **Patel, Nguyen, Cohen,
    Garcia** families.
 4. **Email confirmation:** *Authentication → Sign In / Providers → Email*: keep it enabled with **Confirm email** on.
@@ -126,7 +127,9 @@ The Admin tab lists everything waiting for review, oldest first:
 - **Flagged and blocked messages**: mark reviewed, or put the sender on hold.
 - **Certificates**: open the file, then approve (adds the CPR / First aid badge) or reject.
 - **Profile photos**: sitters need a clear, recent photo of their face; families must not show children's faces.
-  Rejecting removes the photo and asks them for a new one.
+  Rejecting removes the photo and asks them for a new one. **Sitters don't appear in Discover until you approve
+  their photo** (they're told this on My profile). Families appear without one, but any family photo is hidden from
+  others until approved. A new photo always needs a new approval.
 - **Video ID requests**: email them to schedule a short call, compare their face with their government photo ID
   and profile photo, then mark verified or decline. Don't keep a copy of the ID or record the call.
 - **Reviews waiting for approval** (comments the scam check flagged): approve or hide.
@@ -175,7 +178,9 @@ update profiles set suspended_at = null, suspended_reason = null where id = '<us
 - **Blocking** ends any match and keeps both people apart everywhere (Discover, Matches, profiles, chat). The
   blocked person isn't told. Blocks and reports are never readable in the app; only admins see reports, and the
   reported person never learns who reported them.
-- **Reviews** need both people to confirm they met up. Comments are public, so the backend refuses any comment
+- **Reviews** need both people to confirm they met up. If they unmatch afterwards, each can still leave or edit a
+  review for 14 days, seeing only the other's name and approved photo. After a block, neither can review the other;
+  reviews written before the block stay. Comments are public, so the backend refuses any comment
   with phone numbers, emails, links, street addresses or social media handles, and comments the scam check flags
   wait for admin approval. Reviews show the reviewer's public name only (first name or family name).
 - **Video ID checks** store only the date they were done, never a copy of the ID.

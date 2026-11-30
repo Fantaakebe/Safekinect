@@ -55,7 +55,7 @@ export default function ProfileScreen() {
   const confirmUnmatch = () =>
     Alert.alert(
       `Unmatch ${card?.display_name ?? ''}?`.replace(' ?', '?'),
-      'You won’t see each other in Discover or Matches again. This can’t be undone.',
+      'You won’t see each other in Discover or Matches again. This can’t be undone. If you both said you met up, you can still review each other for 14 days.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Unmatch', style: 'destructive', onPress: unmatch },
