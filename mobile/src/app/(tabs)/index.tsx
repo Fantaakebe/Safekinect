@@ -1,10 +1,11 @@
 import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { SwipeDeck } from '@/components/SwipeDeck';
 import { Banner, Button } from '@/components/ui';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { signedPhotoUrls } from '@/lib/files';
 import { countFilters, loadFilters, useFilters } from '@/lib/filters';
@@ -157,6 +158,6 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hint: { fontSize: 14, color: colors.muted },
   empty: { gap: 12, marginTop: 40 },
-  emptyTitle: { fontSize: 22, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  emptyTitle: { fontSize: 22, fontFamily: fonts.heading, color: colors.text, textAlign: 'center' },
   emptyBody: { fontSize: 16, color: colors.muted, textAlign: 'center', lineHeight: 22, marginBottom: 8 },
 });

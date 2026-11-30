@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { neighborhoodText } from '@/components/ProfileCardView';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Button, Screen } from '@/components/ui';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import type { ProfileCard } from '@/lib/types';
 
@@ -69,10 +70,10 @@ export default function MatchCelebration() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 10, paddingTop: 24, paddingBottom: 12 },
-  title: { fontSize: 30, fontWeight: '800', color: colors.text },
+  title: { fontSize: 32, fontFamily: fonts.heading, color: colors.text },
   body: { fontSize: 17, color: colors.text, textAlign: 'center' },
   photo: { width: 160, height: 160, borderRadius: 80, marginTop: 12 },
-  name: { fontSize: 22, fontWeight: '700', color: colors.text },
+  name: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
   meta: { fontSize: 15, color: colors.muted },
   note: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20, marginTop: 12 },
 });

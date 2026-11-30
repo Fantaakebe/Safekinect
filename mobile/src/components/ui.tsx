@@ -6,15 +6,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme';
-
+import { Text, TextInput } from '@/components/Text';
+import { colors, fonts } from '@/theme';
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -139,7 +137,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { padding: 24, gap: 16, flexGrow: 1 },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text },
+  title: { fontSize: 28, fontFamily: fonts.heading, color: colors.text },
   body: { fontSize: 16, lineHeight: 22, color: colors.text },
   muted: { color: colors.muted },
   button: {
@@ -186,7 +184,7 @@ const styles = StyleSheet.create({
   chipLabel: { color: colors.text, fontSize: 15 },
   chipLabelSelected: { color: colors.primaryText, fontWeight: '600' },
   section: { gap: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontSize: 18, fontFamily: fonts.heading, color: colors.text },
   sectionHint: { fontSize: 14, color: colors.muted, lineHeight: 20 },
   banner: { borderRadius: 10, padding: 12 },
 });

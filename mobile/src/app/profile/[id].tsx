@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { ProfileDetails } from '@/components/ProfileDetails';
 import { Stars } from '@/components/Stars';
 import { Banner, Button, Screen, Section } from '@/components/ui';

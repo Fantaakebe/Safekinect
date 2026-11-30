@@ -13,12 +13,11 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '@/components/Text';
 import { MessagingLocked } from '@/components/MessagingLocked';
 import { Banner } from '@/components/ui';
 import { colors } from '@/theme';

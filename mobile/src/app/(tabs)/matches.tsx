@@ -7,15 +7,15 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 
+import { Text } from "@/components/Text";
 import { neighborhoodText } from "@/components/ProfileCardView";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { Stars } from "@/components/Stars";
 import { Banner, Button } from "@/components/ui";
-import { colors } from "@/theme";
+import { colors, fonts } from "@/theme";
 import { friendlyError } from "@/lib/errors";
 import { signedPhotoUrls } from "@/lib/files";
 import { supabase } from "@/lib/supabase";
@@ -381,7 +381,7 @@ function EndedMatches({ windows }: { windows: ReviewWindow[] }) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text },
+  sectionTitle: { fontSize: 17, fontFamily: fonts.heading, color: colors.text },
   smallAvatar: { width: 48, height: 48, borderRadius: 24 },
   list: { padding: 16, paddingBottom: 32 },
   card: {
@@ -424,13 +424,13 @@ const styles = StyleSheet.create({
   },
   link: { color: colors.primary, fontWeight: "600", fontSize: 14 },
   avatar: { width: 60, height: 60, borderRadius: 30 },
-  name: { fontSize: 17, fontWeight: "700", color: colors.text },
+  name: { fontSize: 18, fontFamily: fonts.heading, color: colors.text },
   meta: { fontSize: 14, color: colors.muted },
   when: { fontSize: 13, color: colors.primary },
   empty: { gap: 10, marginTop: 40 },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: "700",
+    fontFamily: fonts.heading,
     color: colors.text,
     textAlign: "center",
   },

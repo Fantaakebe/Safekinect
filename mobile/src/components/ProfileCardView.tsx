@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { BadgeRow } from '@/components/Badges';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { RatingSummary } from '@/components/Stars';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { summarizeAvailability, summarizeKids } from '@/lib/profileOptions';
 import type { ProfileCard } from '@/lib/types';
 
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', aspectRatio: 4 / 3 },
   body: { padding: 14, gap: 6 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  name: { fontSize: 22, fontWeight: '700', color: colors.text, flexShrink: 1 },
+  name: { fontSize: 22, fontFamily: fonts.heading, color: colors.text, flexShrink: 1 },
   rate: { fontSize: 16, fontWeight: '600', color: colors.primary },
   meta: { fontSize: 15, color: colors.muted },
 });

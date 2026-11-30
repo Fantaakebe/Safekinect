@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '@/components/Text';
 import { Banner, Button } from '@/components/ui';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import type { Neighborhood } from '@/lib/types';
 
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 22, color: colors.muted },
   modal: { flex: 1, backgroundColor: colors.background },
   modalHeader: { padding: 16, gap: 8 },
-  modalTitle: { fontSize: 22, fontWeight: '700', color: colors.text },
+  modalTitle: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
   modalHint: { fontSize: 14, color: colors.muted },
   search: {
     backgroundColor: colors.surface,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import {
   formFromAccount,
@@ -11,6 +11,7 @@ import {
   validateSection,
   type FormState,
 } from '@/components/form/ProfileForm';
+import { Text } from '@/components/Text';
 import { Banner, Body, Button, Screen, Title } from '@/components/ui';
 import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { SwipeCard } from '@/components/SwipeCard';
 import { colors } from '@/theme';
 import type { DeckCard } from '@/lib/types';

@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { ProfileCardView } from '@/components/ProfileCardView';
 import { Banner, Button, Section } from '@/components/ui';
 import { colors } from '@/theme';

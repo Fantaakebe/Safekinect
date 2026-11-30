@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { colors } from '@/theme';
 
 /** Read-only stars, e.g. ★★★★☆ for 4. Halves are rounded to the nearest half star. */

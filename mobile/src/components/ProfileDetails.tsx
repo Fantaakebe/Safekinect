@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { ProfileCardView } from '@/components/ProfileCardView';
 import { colors } from '@/theme';
 import { AGE_GROUPS, DAYS, TIME_BLOCKS } from '@/lib/profileOptions';

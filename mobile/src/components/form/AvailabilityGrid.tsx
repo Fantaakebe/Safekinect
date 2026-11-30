@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { colors } from '@/theme';
 import { DAYS, slotId, TIME_BLOCKS } from '@/lib/profileOptions';
 
@@ -13,8 +14,13 @@ export function AvailabilityGrid({ value, onChange }: { value: string[]; onChang
         <View style={styles.dayCell} />
         {TIME_BLOCKS.map((b) => (
           <View key={b.id} style={styles.headerCell}>
-            <Text style={styles.headerLabel}>{b.label}</Text>
-            <Text style={styles.headerHours}>{b.hours}</Text>
+            {/* One line, shrinking a little on narrow phones ("After school" is the widest). */}
+            <Text style={styles.headerLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {b.label}
+            </Text>
+            <Text style={styles.headerHours} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {b.hours}
+            </Text>
           </View>
         ))}
       </View>

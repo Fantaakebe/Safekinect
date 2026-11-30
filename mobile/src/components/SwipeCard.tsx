@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { BadgeRow } from '@/components/Badges';
 import { neighborhoodText } from '@/components/ProfileCardView';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { summarizeAvailability, summarizeKids } from '@/lib/profileOptions';
 import type { DeckCard } from '@/lib/types';
 
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
   scoreTextGentle: { color: colors.text, fontWeight: '600' },
   body: { padding: 16, gap: 5 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  name: { fontSize: 24, fontWeight: '700', color: colors.text, flexShrink: 1 },
+  name: { fontSize: 24, fontFamily: fonts.heading, color: colors.text, flexShrink: 1 },
   rate: { fontSize: 16, fontWeight: '600', color: colors.primary },
   meta: { fontSize: 15, color: colors.muted },
   reasons: { gap: 3, marginVertical: 4 },

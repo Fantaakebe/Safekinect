@@ -8,14 +8,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Stars } from '@/components/Stars';
 import { Banner } from '@/components/ui';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { REPORT_REASONS } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 20, paddingBottom: 40 },
   summary: { fontSize: 15, color: colors.muted },
   group: { gap: 10 },
-  groupTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  groupTitle: { fontSize: 18, fontFamily: fonts.heading, color: colors.text },
   hint: { fontSize: 13, color: colors.muted, lineHeight: 18 },
   item: {
     backgroundColor: colors.surface,

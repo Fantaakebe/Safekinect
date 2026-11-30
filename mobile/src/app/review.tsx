@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet } from 'react-native';
 
+import { Text, TextInput } from '@/components/Text';
 import { StarPicker } from '@/components/Stars';
 import { Banner, Body, Button, Screen, Section, Title } from '@/components/ui';
 import { colors } from '@/theme';

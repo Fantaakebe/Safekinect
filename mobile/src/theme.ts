@@ -13,8 +13,18 @@
  *   Cream / warm white / charcoal: background / cards / main text
  *   Red          only for warnings, blocks and destructive actions
  *
- * Also set by hand in app.json (it can't import this file): the Android icon background, which is `cream`.
+ * Also set by hand in app.json (it can't import this file): the Android icon and splash backgrounds, both `cream`.
+ *
+ * Fonts: Fraunces (semibold) for headings and big moments only: screen titles, section headers, names on cards and
+ * profiles, "It's a match!". DM Sans for everything else. Text and TextInput from '@/components/Text' apply DM Sans
+ * automatically (matching each style's fontWeight); headings opt in with `fontFamily: fonts.heading`.
  */
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
+import type { TextStyle } from 'react-native';
 
 const palette = {
   terracotta: '#B4532A',
@@ -96,3 +106,40 @@ export const colors = {
   danger: palette.red,
   dangerBg: tint(palette.red, 0.08),
 } as const;
+
+/** Loaded once at startup, before anything is shown (see app/_layout.tsx). Keys are the font family names. */
+export const fontAssets = {
+  Fraunces_600SemiBold,
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+};
+
+export const fonts = {
+  /** Headings and big moments only. */
+  heading: 'Fraunces_600SemiBold',
+  body: 'DMSans_400Regular',
+  bodyMedium: 'DMSans_500Medium',
+  bodySemibold: 'DMSans_600SemiBold',
+  bodyBold: 'DMSans_700Bold',
+} as const;
+
+/**
+ * The font for a text style. A style that names a font (headings) keeps it; anything else gets DM Sans in the weight
+ * its fontWeight asks for. fontWeight itself becomes normal, because each font file already is that weight (otherwise
+ * phones may fake a heavier one).
+ */
+export function fontFor(style: TextStyle | null | undefined): TextStyle {
+  if (style?.fontFamily) return { fontWeight: 'normal' };
+  const weight = String(style?.fontWeight ?? '400');
+  const family =
+    weight === 'bold' || Number(weight) >= 700
+      ? fonts.bodyBold
+      : Number(weight) >= 600
+        ? fonts.bodySemibold
+        : Number(weight) >= 500
+          ? fonts.bodyMedium
+          : fonts.body;
+  return { fontFamily: family, fontWeight: 'normal' };
+}

@@ -1,13 +1,19 @@
+import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme';
+import { Text } from '@/components/Text';
+import { colors, fontAssets, fonts } from '@/theme';
 import { devLog } from '@/lib/async';
 import { homeFor } from '@/lib/routes';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+
+// Keep the native splash screen up until the fonts are ready, so nothing shows in the default font first.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function RootNavigator() {
   const { session, account, initializing } = useAuth();
@@ -43,7 +49,8 @@ function RootNavigator() {
         contentStyle: { backgroundColor: colors.background },
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.text },
+        headerTitleStyle: { color: colors.text, fontFamily: fonts.heading },
+        headerBackTitleStyle: { fontFamily: fonts.body },
       }}
     >
       <Stack.Protected guard={!signedIn} redirectTo={home}>
@@ -84,6 +91,16 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
+  // If the fonts can't load, carry on with the system font rather than a stuck splash screen.
+  const ready = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (fontError) devLog('fonts', `couldn't load fonts, using the system font: ${fontError.message}`);
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready, fontError]);
+
+  if (!ready) return null;
   return (
     <SafeAreaProvider>
       <AuthProvider>

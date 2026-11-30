@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function TabsLayout() {
@@ -16,7 +16,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.text },
+        headerTitleStyle: { color: colors.text, fontFamily: fonts.heading },
+        tabBarLabelStyle: { fontFamily: fonts.bodyMedium },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
       }}
     >

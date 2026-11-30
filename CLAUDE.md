@@ -33,3 +33,4 @@ It's a two-sided platform:
 - Handle all errors gracefully with user-friendly messages
 - Treat safety and privacy of family and caregiver data as a top priority
 - Never expose personal contact info until both sides have matched
+- Mobile colors and fonts come only from `mobile/src/theme.ts`; use `Text` / `TextInput` from `@/components/Text` (lint enforces it) and `fontFamily: fonts.heading` for headings
