@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BadgeRow } from '@/components/Badges';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { RatingSummary } from '@/components/Stars';
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { summarizeAvailability, summarizeKids } from '@/lib/profileOptions';
 import type { ProfileCard } from '@/lib/types';
 

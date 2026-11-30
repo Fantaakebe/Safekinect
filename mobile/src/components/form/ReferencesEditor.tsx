@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors, Field } from '@/components/ui';
+import { Button, Field } from '@/components/ui';
+import { colors } from '@/theme';
 
 export type ReferenceDraft = { name: string; email: string; confirmed?: boolean };
 

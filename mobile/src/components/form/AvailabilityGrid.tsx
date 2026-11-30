@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { DAYS, slotId, TIME_BLOCKS } from '@/lib/profileOptions';
 
 /** Weekly grid of days × time blocks. Tap a cell to toggle it. */

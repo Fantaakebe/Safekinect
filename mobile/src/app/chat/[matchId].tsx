@@ -20,7 +20,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MessagingLocked } from '@/components/MessagingLocked';
-import { Banner, colors } from '@/components/ui';
+import { Banner } from '@/components/ui';
+import { colors } from '@/theme';
 import { apiPost } from '@/lib/api';
 import { devLog } from '@/lib/async';
 import { friendlyError } from '@/lib/errors';
@@ -330,7 +331,7 @@ function Bubble({ message, mine, onReport }: { message: ChatMessage; mine: boole
       </View>
       {showNotice ? (
         <View style={styles.notice} accessibilityRole="alert">
-          <Ionicons name="shield-checkmark" size={16} color={colors.warning} />
+          <Ionicons name="shield-checkmark" size={16} color={colors.danger} />
           <Text style={styles.noticeText}>{message.notice}</Text>
         </View>
       ) : null}
@@ -358,12 +359,12 @@ const styles = StyleSheet.create({
   notice: {
     flexDirection: 'row',
     gap: 6,
-    backgroundColor: colors.warningBg,
+    backgroundColor: colors.dangerBg,
     borderRadius: 10,
     padding: 10,
     alignItems: 'flex-start',
   },
-  noticeText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.warning },
+  noticeText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.danger },
   time: { fontSize: 11, color: colors.muted },
   footer: {
     padding: 12,

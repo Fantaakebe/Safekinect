@@ -14,7 +14,8 @@ import {
 
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Stars } from '@/components/Stars';
-import { Banner, colors } from '@/components/ui';
+import { Banner } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { REPORT_REASONS } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';

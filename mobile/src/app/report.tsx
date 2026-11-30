@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Banner, Body, Button, colors, Screen, Section, Title } from '@/components/ui';
+import { Banner, Body, Button, Screen, Section, Title } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { REPORT_REASONS, reportUser } from '@/lib/safety';
 import type { ReportReason } from '@/lib/types';
@@ -108,7 +109,13 @@ export default function Report() {
           <Text style={styles.blockLabel}>Also block {who}</Text>
           <Text style={styles.blockHint}>Ends your match and you won’t see each other again.</Text>
         </View>
-        <Switch value={block} onValueChange={setBlock} accessibilityLabel={`Also block ${who}`} />
+        <Switch
+          value={block}
+          onValueChange={setBlock}
+          trackColor={{ true: colors.primary, false: colors.border }}
+          ios_backgroundColor={colors.border}
+          accessibilityLabel={`Also block ${who}`}
+        />
       </View>
 
       <Button label="Send report" onPress={submit} loading={sending} disabled={!reason} />

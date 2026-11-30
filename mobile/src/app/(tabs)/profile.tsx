@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileCardView } from '@/components/ProfileCardView';
-import { Banner, Button, colors, Section } from '@/components/ui';
+import { Banner, Button, Section } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { messagingStatus } from '@/lib/messaging';
 import { supabase } from '@/lib/supabase';
@@ -29,7 +30,7 @@ function CheckRow({
   pendingText?: string;
 }) {
   const icon = { passed: 'checkmark-circle', pending: 'time', rejected: 'alert-circle', todo: 'ellipse-outline' }[state];
-  const tint = { passed: colors.success, pending: colors.info, rejected: colors.danger, todo: colors.muted }[state];
+  const tint = { passed: colors.trust, pending: colors.info, rejected: colors.danger, todo: colors.muted }[state];
   const status = { passed: 'Passed', pending: pendingText ?? 'Pending review', rejected: 'Not approved — please upload again', todo: '' }[state];
   return (
     <View style={styles.row} accessibilityLabel={`${label}: ${status || 'not done'}`}>

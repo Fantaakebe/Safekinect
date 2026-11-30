@@ -11,7 +11,8 @@ import {
   validateSection,
   type FormState,
 } from '@/components/form/ProfileForm';
-import { Banner, Body, Button, colors, Screen, Title } from '@/components/ui';
+import { Banner, Body, Button, Screen, Title } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { useAuth } from '@/providers/AuthProvider';
 

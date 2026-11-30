@@ -14,7 +14,8 @@ import {
 import { neighborhoodText } from "@/components/ProfileCardView";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { Stars } from "@/components/Stars";
-import { Banner, Button, colors } from "@/components/ui";
+import { Banner, Button } from "@/components/ui";
+import { colors } from "@/theme";
 import { friendlyError } from "@/lib/errors";
 import { signedPhotoUrls } from "@/lib/files";
 import { supabase } from "@/lib/supabase";
@@ -153,7 +154,7 @@ function Matches() {
             <Ionicons
               name="heart-outline"
               size={40}
-              color={colors.muted}
+              color={colors.love}
               style={{ alignSelf: "center" }}
             />
             <Text style={styles.emptyTitle}>No matches yet</Text>

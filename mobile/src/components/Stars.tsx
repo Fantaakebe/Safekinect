@@ -1,9 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/components/ui';
-
-const STAR = '#B7791F';
+import { colors } from '@/theme';
 
 /** Read-only stars, e.g. ★★★★☆ for 4. Halves are rounded to the nearest half star. */
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
@@ -15,7 +13,7 @@ export function Stars({ value, size = 16 }: { value: number; size?: number }) {
           key={i}
           name={rounded >= i ? 'star' : rounded >= i - 0.5 ? 'star-half' : 'star-outline'}
           size={size}
-          color={STAR}
+          color={colors.accent}
         />
       ))}
     </View>
@@ -27,7 +25,7 @@ export function RatingSummary({ rating }: { rating: { average: number | null; co
   if (!rating || rating.count === 0 || rating.average == null) return null;
   return (
     <View style={styles.row} accessible accessibilityLabel={`Rated ${rating.average} out of 5 from ${rating.count} reviews`}>
-      <Ionicons name="star" size={14} color={STAR} />
+      <Ionicons name="star" size={14} color={colors.accent} />
       <Text style={styles.summary}>
         {Number(rating.average).toFixed(1)} ({rating.count} {rating.count === 1 ? 'review' : 'reviews'})
       </Text>
@@ -49,7 +47,7 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (v: n
           accessibilityLabel={`${i} star${i === 1 ? '' : 's'}`}
           accessibilityState={{ selected: value === i }}
         >
-          <Ionicons name={value >= i ? 'star' : 'star-outline'} size={36} color={STAR} />
+          <Ionicons name={value >= i ? 'star' : 'star-outline'} size={36} color={colors.accent} />
         </Pressable>
       ))}
     </View>

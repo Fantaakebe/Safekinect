@@ -13,23 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export const colors = {
-  primary: '#2F6F5E',
-  primaryText: '#FFFFFF',
-  text: '#1B2421',
-  muted: '#5C6B66',
-  border: '#D5DDDA',
-  background: '#F7F9F8',
-  surface: '#FFFFFF',
-  danger: '#B3261E',
-  dangerBg: '#FCEEEE',
-  success: '#1E7A4C',
-  successBg: '#E8F5EE',
-  info: '#1F4E79',
-  infoBg: '#EAF1F8',
-  warning: '#7A4B00',
-  warningBg: '#FFF4E0',
-};
+import { colors } from '@/theme';
+
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -56,7 +41,8 @@ type ButtonProps = {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary' | 'link';
+  /** danger: a red text button for destructive actions such as Block and Unmatch. */
+  variant?: 'primary' | 'secondary' | 'link' | 'danger';
 };
 
 export function Button({ label, onPress, loading, disabled, variant = 'primary' }: ButtonProps) {
@@ -70,15 +56,25 @@ export function Button({ label, onPress, loading, disabled, variant = 'primary' 
       style={({ pressed }) => [
         styles.button,
         variant === 'secondary' && styles.buttonSecondary,
-        variant === 'link' && styles.buttonLink,
+        (variant === 'link' || variant === 'danger') && styles.buttonLink,
         inactive && styles.buttonDisabled,
         pressed && styles.buttonPressed,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.primaryText : colors.primary} />
+        <ActivityIndicator
+          color={variant === 'primary' ? colors.primaryText : variant === 'danger' ? colors.danger : colors.primary}
+        />
       ) : (
-        <Text style={[styles.buttonLabel, variant !== 'primary' && styles.buttonLabelAlt]}>{label}</Text>
+        <Text
+          style={[
+            styles.buttonLabel,
+            variant !== 'primary' && styles.buttonLabelAlt,
+            variant === 'danger' && styles.buttonLabelDanger,
+          ]}
+        >
+          {label}
+        </Text>
       )}
     </Pressable>
   );
@@ -124,8 +120,9 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
 
 const BANNER_TONES = {
   error: { bg: colors.dangerBg, fg: colors.danger },
-  success: { bg: colors.successBg, fg: colors.success },
-  info: { bg: colors.infoBg, fg: colors.info },
+  // Safety/success notes and info tips: tinted backgrounds, main text color for readability.
+  success: { bg: colors.successBg, fg: colors.text },
+  info: { bg: colors.infoBg, fg: colors.text },
 };
 
 export function Banner({ message, tone = 'error' }: { message: string | null; tone?: keyof typeof BANNER_TONES }) {
@@ -154,11 +151,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
-  buttonLink: { backgroundColor: 'transparent', minHeight: 40, paddingVertical: 8 },
+  buttonLink: { backgroundColor: colors.clear, minHeight: 40, paddingVertical: 8 },
   buttonDisabled: { opacity: 0.5 },
   buttonPressed: { opacity: 0.8 },
   buttonLabel: { color: colors.primaryText, fontSize: 16, fontWeight: '600' },
   buttonLabelAlt: { color: colors.primary },
+  buttonLabelDanger: { color: colors.danger },
   field: { gap: 6 },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   input: {

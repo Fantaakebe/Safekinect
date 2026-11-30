@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { colors } from '@/theme';
 import { messagingStatus, unlockChecks } from '@/lib/messaging';
 import type { Account } from '@/lib/types';
 
@@ -25,7 +26,7 @@ export function MessagingLocked({ account }: { account: Account }) {
               <Ionicons
                 name={c.done ? 'checkmark-circle' : 'ellipse-outline'}
                 size={20}
-                color={c.done ? colors.success : colors.muted}
+                color={c.done ? colors.trust : colors.muted}
               />
               <Text style={styles.checkLabel}>
                 {c.label}
@@ -46,7 +47,7 @@ export function MessagingLocked({ account }: { account: Account }) {
 const styles = StyleSheet.create({
   panel: { backgroundColor: colors.infoBg, borderRadius: 14, padding: 14, gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 17, fontWeight: '700', color: colors.info },
+  title: { fontSize: 17, fontWeight: '700', color: colors.text },
   body: { fontSize: 15, lineHeight: 21, color: colors.text },
   list: { gap: 8 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 10 },

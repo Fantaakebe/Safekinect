@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { SwipeDeck } from '@/components/SwipeDeck';
-import { Banner, Button, colors } from '@/components/ui';
+import { Banner, Button } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { signedPhotoUrls } from '@/lib/files';
 import { countFilters, loadFilters, useFilters } from '@/lib/filters';

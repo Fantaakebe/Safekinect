@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { colors } from '@/theme';
 
 const MAX_KIDS = 10;
 

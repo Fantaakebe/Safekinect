@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { usePhotoUrl } from '@/lib/files';
 import { initials } from '@/lib/profileOptions';
 
@@ -12,7 +12,12 @@ export function ProfilePhoto({ path, name, style }: { path: string | null; name:
       {url ? (
         <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo of ${name}`} />
       ) : (
-        <Text style={styles.initials}>{initials(name)}</Text>
+        <>
+          {/* Two soft shapes over a warm gradient: friendlier than a flat block. Purely decorative. */}
+          <View style={[styles.shape, styles.shapeWarm]} pointerEvents="none" />
+          <View style={[styles.shape, styles.shapeRose]} pointerEvents="none" />
+          <Text style={styles.initials}>{initials(name)}</Text>
+        </>
       )}
     </View>
   );
@@ -20,10 +25,15 @@ export function ProfilePhoto({ path, name, style }: { path: string | null; name:
 
 const styles = StyleSheet.create({
   frame: {
-    backgroundColor: '#DCE8E4',
+    // Solid color first, in case gradients aren't supported (older Android or the old architecture).
+    backgroundColor: colors.photoPlaceholder,
+    backgroundImage: colors.photoGradient,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  shape: { position: 'absolute', aspectRatio: 1, borderRadius: 9999 },
+  shapeWarm: { width: '70%', top: '-28%', left: '-22%', backgroundColor: colors.photoShapeWarm },
+  shapeRose: { width: '85%', bottom: '-42%', right: '-30%', backgroundColor: colors.photoShapeRose },
   initials: { fontSize: 40, fontWeight: '700', color: colors.primary },
 });

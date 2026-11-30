@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { StarPicker } from '@/components/Stars';
-import { Banner, Body, Button, colors, Screen, Section, Title } from '@/components/ui';
+import { Banner, Body, Button, Screen, Section, Title } from '@/components/ui';
+import { colors } from '@/theme';
 import { apiPost } from '@/lib/api';
 import { friendlyError } from '@/lib/errors';
 

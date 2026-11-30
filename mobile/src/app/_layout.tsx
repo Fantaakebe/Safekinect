@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { devLog } from '@/lib/async';
 import { homeFor } from '@/lib/routes';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -37,7 +37,15 @@ function RootNavigator() {
   const withHeader = (title: string) => ({ headerShown: true, title, headerBackTitle: 'Back' });
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.primary,
+        headerTitleStyle: { color: colors.text },
+      }}
+    >
       <Stack.Protected guard={!signedIn} redirectTo={home}>
         <Stack.Screen name="welcome" />
         <Stack.Screen name="sign-up" />

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { BADGES } from '@/lib/profileOptions';
 import type { Badge } from '@/lib/types';
 
@@ -14,7 +14,7 @@ export function BadgeRow({ badges }: { badges: Badge[] }) {
     <View style={styles.row} accessibilityLabel={`Checks passed: ${badges.map((b) => BADGES[b].label).join(', ')}`}>
       {badges.map((b) => (
         <View key={b} style={styles.badge}>
-          <Ionicons name={BADGES[b].icon as keyof typeof Ionicons.glyphMap} size={13} color={colors.success} />
+          <Ionicons name={BADGES[b].icon as keyof typeof Ionicons.glyphMap} size={13} color={colors.trust} />
           <Text style={styles.label}>{BADGES[b].label}</Text>
         </View>
       ))}
@@ -28,11 +28,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.successBg,
+    backgroundColor: colors.trustSoft,
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
-  label: { color: colors.success, fontSize: 12, fontWeight: '600' },
+  label: { color: colors.trust, fontSize: 12, fontWeight: '600' },
   none: { color: colors.muted, fontSize: 13 },
 });

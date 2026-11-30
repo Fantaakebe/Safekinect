@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { SwipeCard } from '@/components/SwipeCard';
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import type { DeckCard } from '@/lib/types';
 
 const SWIPE_THRESHOLD = 110;
@@ -100,27 +100,27 @@ export function SwipeDeck({ cards, onSwipe, onOpen }: Props) {
           >
             <SwipeCard card={top} onOpen={() => onOpen(top)} />
             <Animated.View style={[styles.stamp, styles.stampLike, { opacity: likeOpacity }]} pointerEvents="none">
-              <Text style={[styles.stampText, { color: colors.success }]}>INTERESTED</Text>
+              <Text style={[styles.stampText, { color: colors.love }]}>INTERESTED</Text>
             </Animated.View>
             <Animated.View style={[styles.stamp, styles.stampPass, { opacity: passOpacity }]} pointerEvents="none">
-              <Text style={[styles.stampText, { color: colors.danger }]}>PASS</Text>
+              <Text style={[styles.stampText, { color: colors.muted }]}>PASS</Text>
             </Animated.View>
           </Animated.View>
         ) : null}
       </View>
 
       <View style={styles.actions}>
-        <RoundButton icon="close" color={colors.danger} label={`Pass on ${top?.display_name ?? ''}`} onPress={() => flyOut(false)} />
+        <RoundButton icon="close" color={colors.muted} label={`Pass on ${top?.display_name ?? ''}`} onPress={() => flyOut(false)} />
         <RoundButton
           icon="information"
-          color={colors.info}
+          color={colors.primary}
           small
           label="See full profile"
           onPress={() => top && onOpen(top)}
         />
         <RoundButton
           icon="heart"
-          color={colors.success}
+          color={colors.love}
           label={`Interested in ${top?.display_name ?? ''}`}
           onPress={() => flyOut(true)}
         />
@@ -176,9 +176,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: colors.overlay,
   },
-  stampLike: { right: 20, borderColor: colors.success, transform: [{ rotate: '12deg' }] },
-  stampPass: { left: 20, borderColor: colors.danger, transform: [{ rotate: '-12deg' }] },
+  stampLike: { right: 20, borderColor: colors.love, transform: [{ rotate: '12deg' }] },
+  stampPass: { left: 20, borderColor: colors.muted, transform: [{ rotate: '-12deg' }] },
   stampText: { fontSize: 22, fontWeight: '800', letterSpacing: 1 },
 });

@@ -4,7 +4,8 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileDetails } from '@/components/ProfileDetails';
 import { Stars } from '@/components/Stars';
-import { Banner, Button, colors, Screen, Section } from '@/components/ui';
+import { Banner, Button, Screen, Section } from '@/components/ui';
+import { colors } from '@/theme';
 import { friendlyError } from '@/lib/errors';
 import { confirmBlock, openReport } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';
@@ -96,13 +97,13 @@ export default function ProfileScreen() {
 
       {card && !isMe ? (
         <View style={styles.actions}>
-          {matchId ? <Button label="Unmatch" variant="link" onPress={confirmUnmatch} loading={unmatching} /> : null}
+          {matchId ? <Button label="Unmatch" variant="danger" onPress={confirmUnmatch} loading={unmatching} /> : null}
           <Button
             label={`Report ${card.display_name}`}
             variant="link"
             onPress={() => openReport({ targetId: card.id, name: card.display_name })}
           />
-          <Button label={`Block ${card.display_name}`} variant="link" onPress={() => confirmBlock(card.id, card.display_name, setError)} />
+          <Button label={`Block ${card.display_name}`} variant="danger" onPress={() => confirmBlock(card.id, card.display_name, setError)} />
         </View>
       ) : null}
     </Screen>

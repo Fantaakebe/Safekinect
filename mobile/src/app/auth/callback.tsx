@@ -4,7 +4,8 @@ import { Redirect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
-import { Banner, Body, Button, colors, Screen, Title } from '@/components/ui';
+import { Banner, Body, Button, Screen, Title } from '@/components/ui';
+import { colors } from '@/theme';
 import { AuthLinkError, completeSignInFromUrl, hasAuthParams } from '@/lib/authRedirect';
 import { devLog, withTimeout } from '@/lib/async';
 import { friendlyError } from '@/lib/errors';

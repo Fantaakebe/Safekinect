@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BadgeRow } from '@/components/Badges';
 import { neighborhoodText } from '@/components/ProfileCardView';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { summarizeAvailability, summarizeKids } from '@/lib/profileOptions';
 import type { DeckCard } from '@/lib/types';
 
@@ -67,9 +67,7 @@ export function SwipeCard({ card, onOpen }: { card: DeckCard; onOpen: () => void
     >
       <View style={styles.photoWrap}>
         <ProfilePhoto path={card.photo_path} name={card.display_name} style={StyleSheet.absoluteFill} />
-        <View style={styles.score} accessibilityLabel={`${card.fit.score} percent fit`}>
-          <Text style={styles.scoreText}>{card.fit.score}% fit</Text>
-        </View>
+        <FitLabel fit={card.fit} />
       </View>
 
       <View style={styles.body}>
@@ -105,7 +103,7 @@ export function SwipeCard({ card, onOpen }: { card: DeckCard; onOpen: () => void
               <Ionicons
                 name={r.good ? 'checkmark-circle' : 'remove-circle-outline'}
                 size={16}
-                color={r.good ? colors.success : colors.muted}
+                color={r.good ? colors.accent : colors.muted}
               />
               <Text style={styles.reasonText}>{r.text}</Text>
             </View>
@@ -119,6 +117,26 @@ export function SwipeCard({ card, onOpen }: { card: DeckCard; onOpen: () => void
   );
 }
 
+/**
+ * "82% fit" from 50% up. Below that a low number feels harsh, so a gentle, accurate label instead.
+ * (Anyone free for all the needed times scores at least 40%, so low scores aren't always about the schedule.)
+ */
+export function fitLabel(fit: DeckCard['fit']): { text: string; strong: boolean } {
+  if (fit.score >= 50) return { text: `${fit.score}% fit`, strong: true };
+  if (fit.needed_slots > 0 && fit.shared_slots >= fit.needed_slots) return { text: 'Schedule match', strong: false };
+  if (fit.shared_slots > 0) return { text: 'Partial schedule match', strong: false };
+  return { text: 'Different schedules', strong: false };
+}
+
+function FitLabel({ fit }: { fit: DeckCard['fit'] }) {
+  const { text, strong } = fitLabel(fit);
+  return (
+    <View style={[styles.score, !strong && styles.scoreGentle]} accessible accessibilityLabel={strong ? `${fit.score} percent fit` : text}>
+      <Text style={[styles.scoreText, !strong && styles.scoreTextGentle]}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     flex: 1,
@@ -127,7 +145,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -138,12 +156,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  scoreText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  scoreText: { color: colors.accentText, fontWeight: '700', fontSize: 13 },
+  scoreGentle: { backgroundColor: colors.overlay },
+  scoreTextGentle: { color: colors.text, fontWeight: '600' },
   body: { padding: 16, gap: 5 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   name: { fontSize: 24, fontWeight: '700', color: colors.text, flexShrink: 1 },

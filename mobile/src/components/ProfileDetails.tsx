@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ProfileCardView } from '@/components/ProfileCardView';
-import { colors } from '@/components/ui';
+import { colors } from '@/theme';
 import { AGE_GROUPS, DAYS, TIME_BLOCKS } from '@/lib/profileOptions';
 import type { ProfileCard } from '@/lib/types';
 

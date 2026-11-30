@@ -5,7 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { neighborhoodText } from '@/components/ProfileCardView';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
-import { Button, colors, Screen } from '@/components/ui';
+import { Button, Screen } from '@/components/ui';
+import { colors } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import type { ProfileCard } from '@/lib/types';
 
@@ -29,7 +30,7 @@ export default function MatchCelebration() {
   return (
     <Screen>
       <View style={styles.center}>
-        <Ionicons name="heart" size={44} color={colors.success} />
+        <Ionicons name="heart" size={44} color={colors.love} />
         <Text style={styles.title}>It’s a match!</Text>
         <Text style={styles.body}>
           {card ? `You and ${name} are both interested.` : 'You’re both interested.'}

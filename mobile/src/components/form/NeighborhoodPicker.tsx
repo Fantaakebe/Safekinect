@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Banner, Button, colors } from '@/components/ui';
+import { Banner, Button } from '@/components/ui';
+import { colors } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import type { Neighborhood } from '@/lib/types';
 
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  optionSelected: { backgroundColor: '#EAF2EF' },
+  optionSelected: { backgroundColor: colors.primarySoft },
   optionText: { flex: 1, fontSize: 16, color: colors.text },
   check: { fontSize: 16, color: colors.primary, fontWeight: '700' },
 });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
-import { Banner, Body, Button, colors, Screen } from '@/components/ui';
+import { Banner, Body, Button, Screen } from '@/components/ui';
+import { colors } from '@/theme';
 import { useAuth } from '@/providers/AuthProvider';
 
 /** Shown right after sign-in while the account loads, or if it fails to load. */
