@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BadgeRow } from '@/components/Badges';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
+import { RatingSummary } from '@/components/Stars';
 import { colors } from '@/components/ui';
 import { summarizeAvailability, summarizeKids } from '@/lib/profileOptions';
 import type { ProfileCard } from '@/lib/types';
@@ -34,6 +35,7 @@ export function ProfileCardView({ card, onPress }: { card: ProfileCard; onPress?
           {rate ? <Text style={styles.rate}>{rate}</Text> : null}
         </View>
         <Text style={styles.meta}>{neighborhoodText(card)}</Text>
+        <RatingSummary rating={card.rating} />
 
         {!isSitter && card.family?.kids_ages?.length ? (
           <Text style={styles.meta}>{summarizeKids(card.family.kids_ages)}</Text>

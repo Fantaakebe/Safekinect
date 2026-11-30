@@ -11,6 +11,8 @@ import type { Account } from '@/lib/types';
 export function homeFor(session: Session | null, account: Account | null): Href {
   if (!session) return '/welcome';
   if (!account) return '/loading';
+  // Admins are staff, not families or sitters: they use only the Admin tab and My profile.
+  if (account.is_admin) return '/admin';
   if (!account.profile_complete) return '/profile/setup';
   return '/';
 }

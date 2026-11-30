@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileCardView } from '@/components/ProfileCardView';
 import { Banner, Button, colors, Section } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
 import { messagingStatus } from '@/lib/messaging';
 import { supabase } from '@/lib/supabase';
 import type { Account, CertificationKind, ProfileCard } from '@/lib/types';
@@ -18,16 +19,18 @@ function CheckRow({
   state,
   actionLabel,
   onAction,
+  pendingText,
 }: {
   label: string;
   hint?: string;
   state: CheckState;
   actionLabel?: string;
   onAction?: () => void;
+  pendingText?: string;
 }) {
   const icon = { passed: 'checkmark-circle', pending: 'time', rejected: 'alert-circle', todo: 'ellipse-outline' }[state];
   const tint = { passed: colors.success, pending: colors.info, rejected: colors.danger, todo: colors.muted }[state];
-  const status = { passed: 'Passed', pending: 'Pending review', rejected: 'Not approved — please upload again', todo: '' }[state];
+  const status = { passed: 'Passed', pending: pendingText ?? 'Pending review', rejected: 'Not approved — please upload again', todo: '' }[state];
   return (
     <View style={styles.row} accessibilityLabel={`${label}: ${status || 'not done'}`}>
       <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={24} color={tint} />
@@ -53,6 +56,14 @@ function certState(account: Account, kind: CertificationKind): CheckState {
 export default function MyProfile() {
   const { account, refreshAccount, signOut } = useAuth();
   const [card, setCard] = useState<ProfileCard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const requestVideoId = async () => {
+    setError(null);
+    const { error: e } = await supabase.rpc('request_video_id');
+    if (e) setError(friendlyError(e, 'We couldn’t send your request. Please try again.'));
+    await refreshAccount().catch(() => undefined);
+  };
 
   // Refresh when the tab is focused, e.g. after verifying something.
   useFocusEffect(
@@ -71,8 +82,37 @@ export default function MyProfile() {
   const isSitter = account.role === 'sitter';
   const passed = (at: string | null): CheckState => (at ? 'passed' : 'todo');
 
+  // Admin accounts are hidden from families and sitters, so profile cards and safety checks don't apply.
+  if (account.is_admin) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <Banner
+          tone="info"
+          message="This is an admin account. Families and sitters never see it in Discover, on profiles or in Matches, and it can’t swipe, message or leave reviews. Use the Admin tab to review reports and safety checks."
+        />
+        <Button label="Sign out" variant="secondary" onPress={signOut} />
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      {account.suspended ? (
+        <Banner
+          message="Your account is on hold while we review a report. You can’t swipe or send messages, and others can’t see your profile for now. We’ll be in touch by email."
+        />
+      ) : null}
+      {account.photo_status === 'rejected' ? (
+        <Banner
+          tone="info"
+          message={
+            isSitter
+              ? 'Your profile photo wasn’t approved. Please upload a clear, recent photo of your face under Edit profile.'
+              : 'Your profile photo wasn’t approved. Please upload a family photo that doesn’t show children’s faces under Edit profile.'
+          }
+        />
+      ) : null}
+      <Banner message={error} />
       <Section title="How others see you" hint="Tap your card to see your full profile.">
         {card ? <ProfileCardView card={card} onPress={() => router.push(`/profile/${account.id}`)} /> : null}
         <Button label="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
@@ -117,7 +157,10 @@ export default function MyProfile() {
           <CheckRow
             label="Video ID check"
             hint="A short video call with the SafeKinect team to match you to your photo ID. We never keep a copy of your ID. Unlocks messaging."
-            state={passed(account.video_id_verified_at)}
+            state={account.video_id_verified_at ? 'passed' : account.video_id_requested_at ? 'pending' : 'todo'}
+            pendingText="Requested. We’ll email you to schedule a short call."
+            actionLabel="Request"
+            onAction={requestVideoId}
           />
           {isSitter ? (
             <>
@@ -138,7 +181,10 @@ export default function MyProfile() {
             </>
           ) : null}
         </View>
-        <Banner tone={account.can_message ? 'success' : 'info'} message={messagingStatus(account)} />
+        {/* An account on hold already has a notice at the top. */}
+        {account.suspended ? null : (
+          <Banner tone={account.can_message ? 'success' : 'info'} message={messagingStatus(account)} />
+        )}
       </Section>
 
       {!isSitter && account.street_address ? (

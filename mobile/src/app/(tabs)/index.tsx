@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -22,8 +22,15 @@ async function fetchDeck(filters: DeckFilters): Promise<DeckCard[]> {
   return list;
 }
 
+/** Admin accounts don't use Discover; send them to the Admin tab. */
+export default function DeckTab() {
+  const { account } = useAuth();
+  if (account?.is_admin) return <Redirect href="/admin" />;
+  return <Deck />;
+}
+
 /** Swipe deck: the other side's profiles, best fit first, with your filters applied. */
-export default function Deck() {
+function Deck() {
   const { account } = useAuth();
   const userId = account?.id;
   const filters = useFilters(userId);

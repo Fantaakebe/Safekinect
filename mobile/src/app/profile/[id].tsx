@@ -1,19 +1,32 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileDetails } from '@/components/ProfileDetails';
-import { Banner, Button, colors, Screen } from '@/components/ui';
+import { Stars } from '@/components/Stars';
+import { Banner, Button, colors, Screen, Section } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { confirmBlock, openReport } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';
-import type { ProfileCard } from '@/lib/types';
+import type { ProfileCard, Review } from '@/lib/types';
+import { useAuth } from '@/providers/AuthProvider';
 
-/** Expanded profile for one user (yours, or someone on the other side). Opened from Matches, it can unmatch. */
+function reviewDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
+/**
+ * Expanded profile for one user (yours, or someone on the other side), with their reviews.
+ * For other people: report and block. Opened from Matches, it can also unmatch.
+ */
 export default function ProfileScreen() {
   const { id, matchId } = useLocalSearchParams<{ id: string; matchId?: string }>();
+  const { account } = useAuth();
   const [card, setCard] = useState<ProfileCard | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [unmatching, setUnmatching] = useState(false);
+  const isMe = account?.id === id;
 
   useEffect(() => {
     let active = true;
@@ -22,6 +35,9 @@ export default function ProfileScreen() {
       if (e) setError('We couldn’t load this profile. Please try again.');
       else if (!data) setError('This profile isn’t available.');
       else setCard(data as ProfileCard);
+    });
+    supabase.rpc('get_reviews', { p_user: id }).then(({ data }) => {
+      if (active && data) setReviews(data as Review[]);
     });
     return () => {
       active = false;
@@ -51,7 +67,59 @@ export default function ProfileScreen() {
       <Banner message={error} />
       {matchId && card ? <Banner tone="success" message="You matched with each other." /> : null}
       {card ? <ProfileDetails card={card} /> : !error ? <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} /> : null}
-      {matchId && card ? <Button label="Unmatch" variant="link" onPress={confirmUnmatch} loading={unmatching} /> : null}
+
+      {card ? (
+        <Section
+          title="Reviews"
+          hint={reviews.length ? undefined : 'No reviews yet. Reviews appear after families and sitters meet up.'}
+        >
+          {reviews.map((r) => (
+            <View key={r.id} style={styles.review}>
+              <View style={styles.reviewTop}>
+                <Stars value={r.rating} size={14} />
+                <Text style={styles.reviewMeta}>
+                  {r.reviewer_name} · {reviewDate(r.created_at)}
+                </Text>
+              </View>
+              {r.comment ? <Text style={styles.reviewText}>{r.comment}</Text> : null}
+              {isMe ? (
+                <Button
+                  label="Report this review"
+                  variant="link"
+                  onPress={() => openReport({ targetId: r.reviewer_id, name: r.reviewer_name, reviewId: r.id })}
+                />
+              ) : null}
+            </View>
+          ))}
+        </Section>
+      ) : null}
+
+      {card && !isMe ? (
+        <View style={styles.actions}>
+          {matchId ? <Button label="Unmatch" variant="link" onPress={confirmUnmatch} loading={unmatching} /> : null}
+          <Button
+            label={`Report ${card.display_name}`}
+            variant="link"
+            onPress={() => openReport({ targetId: card.id, name: card.display_name })}
+          />
+          <Button label={`Block ${card.display_name}`} variant="link" onPress={() => confirmBlock(card.id, card.display_name, setError)} />
+        </View>
+      ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  review: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    gap: 6,
+  },
+  reviewTop: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  reviewMeta: { fontSize: 13, color: colors.muted },
+  reviewText: { fontSize: 15, lineHeight: 21, color: colors.text },
+  actions: { gap: 0, marginTop: 8 },
+});

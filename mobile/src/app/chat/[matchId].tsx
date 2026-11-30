@@ -3,6 +3,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   Keyboard,
@@ -23,6 +24,7 @@ import { Banner, colors } from '@/components/ui';
 import { apiPost } from '@/lib/api';
 import { devLog } from '@/lib/async';
 import { friendlyError } from '@/lib/errors';
+import { openReport } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';
 import type { ChatMessage } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -253,7 +255,13 @@ export default function Chat() {
                 </Text>
               </View>
             }
-            renderItem={({ item }) => <Bubble message={item} mine={item.sender_id === account.id} />}
+            renderItem={({ item }) => (
+              <Bubble
+                message={item}
+                mine={item.sender_id === account.id}
+                onReport={() => openReport({ targetId: item.sender_id, name: title, messageId: item.id })}
+              />
+            )}
           />
         )}
 
@@ -294,13 +302,26 @@ export default function Chat() {
   );
 }
 
-function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
+function Bubble({ message, mine, onReport }: { message: ChatMessage; mine: boolean; onReport: () => void }) {
   // Only the recipient sees the safety notice on a flagged message.
   const showNotice = !mine && message.status === 'flagged' && message.notice;
+  // Press and hold someone else's message to report it.
+  const onLongPress = mine
+    ? undefined
+    : () =>
+        Alert.alert('Message options', undefined, [
+          { text: 'Report this message', style: 'destructive', onPress: onReport },
+          { text: 'Cancel', style: 'cancel' },
+        ]);
   return (
-    <View
+    <Pressable
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]}
       accessibilityLabel={`${mine ? 'You' : 'They'} said: ${message.body}`}
+      accessibilityHint={mine ? undefined : 'Press and hold to report this message'}
+      accessibilityActions={mine ? undefined : [{ name: 'longpress', label: 'Report this message' }]}
+      onAccessibilityAction={mine ? undefined : onLongPress}
     >
       <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
         <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs]} selectable>
@@ -314,7 +335,7 @@ function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
         </View>
       ) : null}
       <Text style={styles.time}>{timeLabel(message.created_at)}</Text>
-    </View>
+    </Pressable>
   );
 }
 

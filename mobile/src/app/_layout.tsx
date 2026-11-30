@@ -15,7 +15,8 @@ function RootNavigator() {
 
   const signedIn = !!session;
   const loaded = signedIn && !!account;
-  const complete = loaded && !!account?.profile_complete;
+  // Admins don't need a family or sitter profile to reach the Admin tab.
+  const complete = loaded && (!!account?.profile_complete || !!account?.is_admin);
 
   // Development only: one line per change in the Expo terminal, to debug navigation.
   useEffect(() => {
@@ -64,6 +65,8 @@ function RootNavigator() {
         <Stack.Screen name="filters" options={{ ...withHeader('Filters'), presentation: 'modal' }} />
         <Stack.Screen name="match" options={{ presentation: 'modal' }} />
         <Stack.Screen name="chat/[matchId]" options={withHeader('Chat')} />
+        <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="review" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       {/* Reachable signed in or out: the email confirmation link lands here. */}

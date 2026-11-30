@@ -16,6 +16,9 @@ function roleWords(account: Account) {
 
 /** One-sentence summary of where the user stands with messaging. */
 export function messagingStatus(account: Account): string {
+  if (account.suspended) {
+    return 'Your account is on hold while we review a report, so you can’t send messages right now. We’ll be in touch by email.';
+  }
   if (account.can_message) return 'You’ve passed the checks needed to message your matches.';
   const { who, email } = roleWords(account);
   const browse = 'You can still browse and match.';
@@ -33,7 +36,7 @@ export type UnlockCheck = { label: string; done: boolean; note?: string };
  * Null when a specific step is required instead (confirming email, or a phone once phone checks are on).
  */
 export function unlockChecks(account: Account): UnlockCheck[] | null {
-  if (!account.email_verified_at) return null;
+  if (account.suspended || !account.email_verified_at) return null;
   if (account.phone_verification_enabled && !account.phone_verified_at) return null;
   const isFamily = account.role === 'family';
   return [
@@ -48,7 +51,7 @@ export function unlockChecks(account: Account): UnlockCheck[] | null {
     {
       label: 'Video ID check',
       done: !!account.video_id_verified_at,
-      note: 'A short video call with the SafeKinect team',
+      note: account.video_id_requested_at ? 'Requested, we’ll email you' : 'A short video call with the SafeKinect team',
     },
   ];
 }

@@ -208,6 +208,22 @@ insert into public.family_addresses (user_id, street_address)
 select ('5eed0000-0000-4000-8000-' || lpad(f.n::text, 12, '0'))::uuid, f.n || ' Seed Test Street (fictional)'
   from seed_families f;
 
+-- Sample reviews (normally only possible after both sides confirm they met up).
+insert into public.reviews (reviewer_id, reviewee_id, rating, comment)
+select ('5eed0000-0000-4000-8000-' || lpad(r.reviewer::text, 12, '0'))::uuid,
+       ('5eed0000-0000-4000-8000-' || lpad(r.reviewee::text, 12, '0'))::uuid, r.rating, r.comment
+  from (values
+    (101, 1,  5, 'Maya was wonderful with our two. Homework done and happy kids every time.'),
+    (104, 1,  5, 'Reliable and kind. Our kids ask for her every week.'),
+    (108, 4,  5, 'Fantastic with our baby and followed the nap schedule perfectly.'),
+    (106, 5,  5, 'Calm and organized, even with three kids at once.'),
+    (102, 5,  4, 'Great with bedtime routines. Would book again.'),
+    (103, 9,  4, 'Very professional and always on time.'),
+    (114, 14, 5, 'Experienced and caring. Highly recommend.'),
+    (1,   101, 5, 'Warm, organized family with clear instructions.'),
+    (5,   106, 4, 'Lovely kids with lots of energy!')
+  ) as r(reviewer, reviewee, rating, comment);
+
 -- Matching test helper: a few seed profiles "like back" anyone who likes them,
 -- so you can see a match right away. Sitters: Maya, Priya, Fatima, Rachel.
 -- Families: Patel, Nguyen, Cohen, Garcia. seed_cleanup.sql removes this trigger.

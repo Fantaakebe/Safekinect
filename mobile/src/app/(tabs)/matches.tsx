@@ -1,33 +1,52 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Redirect, router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { neighborhoodText } from '@/components/ProfileCardView';
-import { ProfilePhoto } from '@/components/ProfilePhoto';
-import { Banner, Button, colors } from '@/components/ui';
-import { signedPhotoUrls } from '@/lib/files';
-import { supabase } from '@/lib/supabase';
-import type { Match } from '@/lib/types';
-import { useAuth } from '@/providers/AuthProvider';
+import { neighborhoodText } from "@/components/ProfileCardView";
+import { ProfilePhoto } from "@/components/ProfilePhoto";
+import { Stars } from "@/components/Stars";
+import { Banner, Button, colors } from "@/components/ui";
+import { friendlyError } from "@/lib/errors";
+import { signedPhotoUrls } from "@/lib/files";
+import { supabase } from "@/lib/supabase";
+import type { Match } from "@/lib/types";
+import { useAuth } from "@/providers/AuthProvider";
 
 async function fetchMatches(): Promise<Match[]> {
-  const { data, error } = await supabase.rpc('get_my_matches');
+  const { data, error } = await supabase.rpc("get_my_matches");
   if (error) throw error;
   const list = (data ?? []) as Match[];
-  await signedPhotoUrls(list.map((m) => m.card.photo_path).filter((p): p is string => !!p)).catch(() => undefined);
+  await signedPhotoUrls(
+    list.map((m) => m.card.photo_path).filter((p): p is string => !!p),
+  ).catch(() => undefined);
   return list;
 }
 
 function matchedWhen(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return 'Matched today';
-  if (days === 1) return 'Matched yesterday';
+  if (days <= 0) return "Matched today";
+  if (days === 1) return "Matched yesterday";
   if (days < 7) return `Matched ${days} days ago`;
-  return `Matched ${new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  return `Matched ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }
 
-export default function Matches() {
+/** Admin accounts don't use this tab; send them to the Admin tab. */
+export default function MatchesTab() {
+  const { account } = useAuth();
+  if (account?.is_admin) return <Redirect href="/admin" />;
+  return <Matches />;
+}
+
+function Matches() {
   const { account } = useAuth();
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +60,7 @@ export default function Matches() {
           setMatches(list);
         },
         () => {
-          setError('We couldn’t load your matches. Pull down to try again.');
+          setError("We couldn’t load your matches. Pull down to try again.");
           setMatches((prev) => prev ?? []);
         },
       ),
@@ -62,14 +81,23 @@ export default function Matches() {
   };
 
   if (!account) return null;
-  if (matches === null) return <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />;
+  if (matches === null)
+    return (
+      <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+    );
 
   return (
     <FlatList
       data={matches}
       keyExtractor={(m) => m.match_id}
       contentContainerStyle={styles.list}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.primary}
+        />
+      }
       ListHeaderComponent={
         <View style={{ gap: 8, marginBottom: 8 }}>
           <Banner message={error} />
@@ -84,71 +112,249 @@ export default function Matches() {
       ListEmptyComponent={
         !error ? (
           <View style={styles.empty}>
-            <Ionicons name="heart-outline" size={40} color={colors.muted} style={{ alignSelf: 'center' }} />
+            <Ionicons
+              name="heart-outline"
+              size={40}
+              color={colors.muted}
+              style={{ alignSelf: "center" }}
+            />
             <Text style={styles.emptyTitle}>No matches yet</Text>
             <Text style={styles.emptyBody}>
-              When you and a {account.role === 'family' ? 'sitter' : 'family'} are both interested, you’ll see them here.
+              When you and a {account.role === "family" ? "sitter" : "family"}{" "}
+              are both interested, you’ll see them here.
             </Text>
-            <Button label="Start swiping" onPress={() => router.navigate('/')} />
+            <Button
+              label="Start swiping"
+              onPress={() => router.navigate("/")}
+            />
           </View>
         ) : undefined
       }
       renderItem={({ item }) => (
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: '/chat/[matchId]',
-              params: { matchId: item.match_id, otherId: item.card.id, name: item.card.display_name },
-            })
-          }
-          accessibilityRole="button"
-          accessibilityLabel={`Chat with ${item.card.display_name}, ${neighborhoodText(item.card)}`}
-          style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
-        >
-          <ProfilePhoto path={item.card.photo_path} name={item.card.display_name} style={styles.avatar} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.name} numberOfLines={1}>
-              {item.card.display_name}
-            </Text>
-            {item.last_message ? (
-              <Text style={styles.meta} numberOfLines={1}>
-                {item.last_message.from_me ? 'You: ' : ''}
-                {item.last_message.body}
+        <View style={styles.card}>
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/chat/[matchId]",
+                params: {
+                  matchId: item.match_id,
+                  otherId: item.card.id,
+                  name: item.card.display_name,
+                },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${item.card.display_name}, ${neighborhoodText(item.card)}`}
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
+          >
+            <ProfilePhoto
+              path={item.card.photo_path}
+              name={item.card.display_name}
+              style={styles.avatar}
+            />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.name} numberOfLines={1}>
+                {item.card.display_name}
               </Text>
-            ) : (
-              <>
+              {item.last_message ? (
                 <Text style={styles.meta} numberOfLines={1}>
-                  {neighborhoodText(item.card)}
+                  {item.last_message.from_me ? "You: " : ""}
+                  {item.last_message.body}
                 </Text>
-                <Text style={styles.when}>{matchedWhen(item.matched_at)} · Say hi!</Text>
-              </>
-            )}
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
+              ) : (
+                <>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {neighborhoodText(item.card)}
+                  </Text>
+                  <Text style={styles.when}>
+                    {matchedWhen(item.matched_at)} · Say hi!
+                  </Text>
+                </>
+              )}
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+          </Pressable>
+          <Meetup match={item} onChanged={load} onError={setError} />
+        </View>
       )}
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
     />
   );
 }
 
+/** "Did you meet up?" and, once you both say yes, your review. */
+function Meetup({
+  match,
+  onChanged,
+  onError,
+}: {
+  match: Match;
+  onChanged: () => void;
+  onError: (m: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const { meetup, card } = match;
+  const name = card.display_name;
+
+  const openReview = () =>
+    router.push({
+      pathname: "/review",
+      params: {
+        matchId: match.match_id,
+        name,
+        ...(meetup.my_review
+          ? {
+              rating: String(meetup.my_review.rating),
+              comment: meetup.my_review.comment ?? "",
+            }
+          : {}),
+      },
+    });
+
+  const answer = async (met: boolean) => {
+    setBusy(true);
+    const { data, error } = await supabase.rpc("answer_meetup", {
+      p_match: match.match_id,
+      p_met: met,
+    });
+    setBusy(false);
+    if (error) {
+      onError(friendlyError(error, "We couldn’t save that. Please try again."));
+      return;
+    }
+    onChanged();
+    if ((data as { both_met: boolean } | null)?.both_met) openReview();
+  };
+
+  if (meetup.ask) {
+    return (
+      <View style={styles.meetup}>
+        <Text style={styles.meetupText}>Did you meet up with {name}?</Text>
+        <View style={styles.meetupButtons}>
+          <Pressable
+            onPress={() => answer(true)}
+            disabled={busy}
+            accessibilityRole="button"
+            style={[styles.pill, styles.pillPrimary]}
+          >
+            <Text style={styles.pillPrimaryText}>Yes, we met</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => answer(false)}
+            disabled={busy}
+            accessibilityRole="button"
+            style={styles.pill}
+          >
+            <Text style={styles.pillText}>Not yet</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+  if (meetup.my_review) {
+    return (
+      <View style={[styles.meetup, styles.meetupRow]}>
+        <Text style={styles.meetupText}>Your review:</Text>
+        <Stars value={meetup.my_review.rating} size={14} />
+        {meetup.my_review.status === "pending" ? (
+          <Text style={styles.meetupNote}>Waiting for approval</Text>
+        ) : null}
+        <Pressable
+          onPress={openReview}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={{ marginLeft: "auto" }}
+        >
+          <Text style={styles.link}>Edit</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (meetup.both_met) {
+    return (
+      <View style={[styles.meetup, styles.meetupRow]}>
+        <Text style={[styles.meetupText, { flex: 1 }]}>
+          You both met up. How did it go?
+        </Text>
+        <Pressable
+          onPress={openReview}
+          accessibilityRole="button"
+          style={[styles.pill, styles.pillPrimary]}
+        >
+          <Text style={styles.pillPrimaryText}>Leave a review</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (meetup.my_answer === true) {
+    return (
+      <View style={styles.meetup}>
+        <Text style={styles.meetupNote}>
+          Waiting for {name} to confirm you met. Then you can review each other.
+        </Text>
+      </View>
+    );
+  }
+  return null;
+}
+
 const styles = StyleSheet.create({
   list: { padding: 16, paddingBottom: 32 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
+  card: {
     backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
     padding: 12,
   },
+  meetup: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  meetupRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  meetupText: { fontSize: 14, color: colors.text, fontWeight: "600" },
+  meetupNote: { fontSize: 13, color: colors.muted },
+  meetupButtons: { flexDirection: "row", gap: 8 },
+  pill: {
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  pillPrimary: { backgroundColor: colors.primary },
+  pillText: { color: colors.primary, fontWeight: "600", fontSize: 14 },
+  pillPrimaryText: {
+    color: colors.primaryText,
+    fontWeight: "600",
+    fontSize: 14,
+  },
+  link: { color: colors.primary, fontWeight: "600", fontSize: 14 },
   avatar: { width: 60, height: 60, borderRadius: 30 },
-  name: { fontSize: 17, fontWeight: '700', color: colors.text },
+  name: { fontSize: 17, fontWeight: "700", color: colors.text },
   meta: { fontSize: 14, color: colors.muted },
   when: { fontSize: 13, color: colors.primary },
   empty: { gap: 10, marginTop: 40 },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  emptyBody: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 21, marginBottom: 8 },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: colors.text,
+    textAlign: "center",
+  },
+  emptyBody: {
+    fontSize: 15,
+    color: colors.muted,
+    textAlign: "center",
+    lineHeight: 21,
+    marginBottom: 8,
+  },
 });

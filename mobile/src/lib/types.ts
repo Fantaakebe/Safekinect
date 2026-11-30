@@ -14,6 +14,13 @@ export type Account = {
   edu_verified_at: string | null;
   work_email_verified_at: string | null;
   video_id_verified_at: string | null;
+  /** When you asked for a video ID check (cleared once an admin decides). */
+  video_id_requested_at: string | null;
+  /** Admin review of your profile photo. */
+  photo_status: 'none' | 'pending' | 'approved' | 'rejected';
+  /** Your account is on hold while an admin reviews a report. */
+  suspended: boolean;
+  is_admin: boolean;
   photo_path: string | null;
   neighborhood_id: string | null;
   bio: string | null;
@@ -53,6 +60,8 @@ export type ProfileCard = {
   availability: string[];
   bio: string | null;
   badges: Badge[];
+  /** Average of visible reviews (average is null when count is 0). */
+  rating: { average: number | null; count: number };
   sitter: {
     experience_years: number | null;
     age_groups: AgeGroup[] | null;
@@ -89,6 +98,76 @@ export type Match = {
   matched_at: string;
   card: ProfileCard;
   last_message: { body: string; from_me: boolean; created_at: string } | null;
+  meetup: {
+    /** Your answer to "Did you meet up?" (null = not answered). */
+    my_answer: boolean | null;
+    /** Both said yes: you can review each other. */
+    both_met: boolean;
+    /** Show the "Did you meet up?" question now. */
+    ask: boolean;
+    my_review: { rating: number; comment: string | null; status: 'visible' | 'pending' | 'hidden' } | null;
+  };
+};
+
+/** A visible review on someone's profile. */
+export type Review = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  reviewer_role: UserRole;
+};
+
+export type ReportReason = 'scam' | 'inappropriate' | 'harassment' | 'safety' | 'fake_profile' | 'no_show' | 'other';
+
+/** Someone as admins see them (includes their email, admin screens only). */
+export type AdminPerson = {
+  id: string;
+  role: UserRole;
+  full_name: string;
+  display_name: string;
+  email: string | null;
+  photo_path: string | null;
+  suspended: boolean;
+};
+
+export type AdminQueue = {
+  reports: {
+    id: string;
+    reason: ReportReason;
+    details: string | null;
+    created_at: string;
+    reporter: AdminPerson;
+    reported: AdminPerson;
+    times_reported: number;
+    message: { body: string; status: string; created_at: string } | null;
+    review: { rating: number; comment: string | null; status: string } | null;
+  }[];
+  messages: {
+    id: string;
+    body: string;
+    status: 'flagged' | 'blocked';
+    created_at: string;
+    reasons: string[];
+    source: string;
+    sender: AdminPerson;
+    recipient: AdminPerson;
+  }[];
+  certifications: { id: string; kind: CertificationKind; file_path: string; uploaded_at: string; user: AdminPerson }[];
+  photos: AdminPerson[];
+  video_requests: (AdminPerson & { requested_at: string })[];
+  reviews: {
+    id: string;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+    reasons: string[];
+    reviewer: AdminPerson;
+    reviewee: AdminPerson;
+  }[];
+  suspended: (AdminPerson & { suspended_at: string; reason: string | null })[];
 };
 
 /** A chat message. Blocked messages never reach the app. */

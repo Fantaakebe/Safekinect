@@ -14,8 +14,8 @@ supabase/   Database migrations, seed data, and SQL checks (Postgres + row-level
 - [x] **Step 2: Sitter and family profiles** (setup flow, edit, badges, seed data)
 - [x] **Step 3: Swipe deck with filters and matching** (ranked deck, filters, matches tab, unmatch)
 - [x] **Step 4: Chat with scam-message flagging** (live chat, rules + optional AI check, rate limits)
-- [ ] Step 5: Report, block, admin review
-- [ ] Step 6: "Did you meet up?" prompt and reviews
+- [x] **Step 5: Report, block, admin review** (report/block, account holds, in-app Admin tab)
+- [x] **Step 6: "Did you meet up?" prompt and reviews** (both confirm, then 1–5 stars + checked comments)
 
 ## One-time Supabase setup
 
@@ -101,37 +101,53 @@ One row means it's set up. No rows: run `alter publication supabase_realtime add
 If live updates can't connect, the chat screen checks for new messages every 10 seconds instead, and again whenever
 the app comes back to the foreground.
 
-## Admin tasks (until the admin screen in step 5)
+## Admin
 
-Run these in the Supabase SQL Editor.
+### Make yourself an admin (once)
+
+Sign up in the app with the account you'll use as admin, then run in the SQL Editor:
 
 ```sql
--- See certificates waiting for review (open the file under Storage → certifications → <user id>/)
-select c.id, p.full_name, c.kind, c.file_path, c.uploaded_at
-  from certifications c join profiles p on p.id = c.user_id
- where c.status = 'pending' order by c.uploaded_at;
+insert into public.admins (user_id)
+select id from auth.users where email = 'you@example.com';
+```
 
--- Approve (adds the CPR / First aid badge) or reject one
+Reload the app: it opens on the **Admin** tab (only for admins; the database checks again on every action).
+
+Admin accounts are staff, not families or sitters. They have only the **Admin** and **My profile** tabs, and they
+never appear in anyone's Discover, Matches or profile views. They also can't swipe, message or leave reviews,
+and the database enforces this too. Use a separate account for admin work, not one you also use as a family or
+sitter. Any existing matches with that account disappear from the other person's Matches list.
+
+The Admin tab lists everything waiting for review, oldest first:
+
+- **Reports**: who was reported, by whom, why, and the reported message or review. Mark resolved or dismiss, or put
+  the account on hold.
+- **Flagged and blocked messages**: mark reviewed, or put the sender on hold.
+- **Certificates**: open the file, then approve (adds the CPR / First aid badge) or reject.
+- **Profile photos**: sitters need a clear, recent photo of their face; families must not show children's faces.
+  Rejecting removes the photo and asks them for a new one.
+- **Video ID requests**: email them to schedule a short call, compare their face with their government photo ID
+  and profile photo, then mark verified or decline. Don't keep a copy of the ID or record the call.
+- **Reviews waiting for approval** (comments the scam check flagged): approve or hide.
+- **Accounts on hold**: lift the hold.
+
+An account **on hold** can't swipe, message or leave reviews, and disappears from Discover, Matches and profiles
+until the hold is lifted. The admin screen shows emails and who reported whom: never screenshot or share it.
+
+### SQL equivalents
+
+```sql
+-- Video ID check without the app
+update profiles set video_id_verified_at = now(), video_id_requested_at = null
+ where id = (select id from auth.users where email = 'person@example.com');
+
+-- Approve or reject a certificate
 update certifications set status = 'approved', reviewed_at = now() where id = '<certification id>';
-update certifications set status = 'rejected', reviewed_at = now() where id = '<certification id>';
-```
 
-```sql
--- Video ID check (families and sitters): after a short live video call where you compared the person's face with
--- their government photo ID and profile photo. Store nothing else: no copy of the ID, no recording.
-update profiles set video_id_verified_at = now()
- where id = (select id from auth.users where email = 'person@example.com');
-
--- Undo it (e.g. if it was set by mistake)
-update profiles set video_id_verified_at = null
- where id = (select id from auth.users where email = 'person@example.com');
-```
-
-```sql
--- Flagged and blocked chat messages, newest first (why they were flagged is in message_flags)
-select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
-  from messages m join message_flags f on f.message_id = m.id
- order by m.created_at desc limit 50;
+-- Put an account on hold / lift it
+update profiles set suspended_at = now(), suspended_reason = 'why' where id = '<user id>';
+update profiles set suspended_at = null, suspended_reason = null where id = '<user id>';
 ```
 
 ## How privacy is enforced
@@ -156,6 +172,13 @@ select m.created_at, m.status, f.reasons, f.source, m.body, m.sender_id
   checks the messaging rule, the rate limit (20 a minute, 300 a day) and the scam check first. Blocked messages are
   never shown to anyone, and why a message was flagged is never readable in the app. After an unmatch, nobody can
   read the conversation, but it's kept for safety review.
+- **Blocking** ends any match and keeps both people apart everywhere (Discover, Matches, profiles, chat). The
+  blocked person isn't told. Blocks and reports are never readable in the app; only admins see reports, and the
+  reported person never learns who reported them.
+- **Reviews** need both people to confirm they met up. Comments are public, so the backend refuses any comment
+  with phone numbers, emails, links, street addresses or social media handles, and comments the scam check flags
+  wait for admin approval. Reviews show the reviewer's public name only (first name or family name).
+- **Video ID checks** store only the date they were done, never a copy of the ID.
 - `public.can_message(user_id)` is the messaging gate: a confirmed email **plus** at least one stronger check.
   A confirmed free email alone is too easy to fake.
   - **Families:** verified phone, **or** work email, **or** video ID check.

@@ -6,6 +6,8 @@ import { useAuth } from '@/providers/AuthProvider';
 
 export default function TabsLayout() {
   const { account } = useAuth();
+  // Admins are hidden from families and sitters, so Discover and Matches don't apply to them.
+  const isAdmin = !!account?.is_admin;
   return (
     <Tabs
       screenOptions={{
@@ -19,6 +21,7 @@ export default function TabsLayout() {
         options={{
           title: account?.role === 'family' ? 'Find sitters' : 'Find families',
           tabBarLabel: 'Discover',
+          href: isAdmin ? null : undefined,
           tabBarIcon: ({ color, size }) => <Ionicons name="albums" color={color as string} size={size} />,
         }}
       />
@@ -26,7 +29,18 @@ export default function TabsLayout() {
         name="matches"
         options={{
           title: 'Matches',
+          href: isAdmin ? null : undefined,
           tabBarIcon: ({ color, size }) => <Ionicons name="heart" color={color as string} size={size} />,
+        }}
+      />
+      {/* Only accounts listed in public.admins see this tab; the database checks again on every action.
+          Listed before My profile so admins (who have no Discover tab) open here. */}
+      <Tabs.Screen
+        name="admin"
+        options={{
+          title: 'Admin',
+          href: isAdmin ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="shield-checkmark" color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen

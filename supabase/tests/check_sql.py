@@ -507,6 +507,286 @@ with tempfile.TemporaryDirectory() as d:
     kept = cur.fetchone()[0]
     check("after unmatch: nobody can read it, but it's kept for review", visible == 0 and kept == 21, (visible, kept))
 
+    print("\nStep 5: block, report, account holds, admin")
+    f5 = new_user("family", "Block Tester")
+    as_user(f5)
+    cur.execute("select public.save_my_profile(%s)", (json.dumps({
+        "photo_path": f"{f5}/p.jpg", "neighborhood_id": "brookline", "hourly_rate": 25,
+        "availability": ["mon:after_school", "tue:after_school"], "family_name": "The Block family",
+        "kids_ages": [4], "street_address": "5 Test Way"}),))
+    as_owner()
+    cur.execute("update public.profiles set work_email_verified_at = now() where id = %s", (f5,))
+
+    def swipe(uid, target):
+        as_user(uid)
+        cur.execute("select public.record_swipe(%s, true)", (target,))
+        return cur.fetchone()[0]
+
+    def card_for(viewer, target):
+        as_user(viewer)
+        cur.execute("select public.profile_card(%s)", (target,))
+        return cur.fetchone()[0]
+
+    priya_match = swipe(f5, seed(2))["match_id"]
+    maya_match5 = swipe(f5, seed(1))["match_id"]
+    check("block test setup: two matches", bool(priya_match and maya_match5))
+
+    # Clients can't read or write any of the new internal tables.
+    as_user(f5)
+    for table in ("admins", "blocks", "reports", "meetups", "reviews"):
+        try:
+            cur.execute(f"select * from public.{table}")
+            check(f"clients can't read {table}", False, "statement succeeded")
+        except psycopg.errors.InsufficientPrivilege:
+            check(f"clients can't read {table}", True)
+    for fn, label in [("public.block_pair(auth.uid(), auth.uid())", "block_pair"),
+                      ("public.admin_person(auth.uid())", "admin_person"),
+                      ("public.is_blocked_pair(auth.uid(), auth.uid())", "is_blocked_pair"),
+                      (f"public.review_check(auth.uid(), '{maya_match5}')", "review_check")]:
+        try:
+            cur.execute(f"select {fn}")
+            check(f"clients can't call {label}", False, "statement succeeded")
+        except psycopg.errors.InsufficientPrivilege:
+            check(f"clients can't call {label}", True)
+
+    # Blocking
+    as_user(f5)
+    cur.execute("select public.block_user(%s)", (seed(2),))
+    cur.execute("select count(*) from public.matches where id = %s", (priya_match,))
+    check("block ends the match", cur.fetchone()[0] == 0)
+    check("blocked person can't see the blocker's profile", card_for(seed(2), f5) is None)
+    check("blocker can't see the blocked person's profile", card_for(f5, seed(2)) is None)
+    as_user(f5)
+    expect_sk400("can't swipe on someone you blocked", "select public.record_swipe(%s, true)", (seed(2),))
+    check("blocked people never appear in Discover", str(seed(2)) not in [c["id"] for c in deck(f5)])
+    as_user(f5)
+    expect_sk400("can't block yourself", "select public.block_user(auth.uid())")
+
+    # Reporting
+    m_scam = svc(POST, (seed(1), maya_match5, "Pay the $40 background fee first", "flagged", "Be careful", ["payment"], "rules"))
+    m_mine = svc(POST, (f5, maya_match5, "Hi Maya, are you free Monday?", "delivered", None, [], "rules"))
+    as_user(f5)
+    cur.execute("select public.report_user(%s)", (json.dumps({"target_id": str(seed(1)), "reason": "scam",
+                                                                "details": "Asked for a fee", "message_id": m_scam["id"]}),))
+    check("report a message sent to you (without blocking)", card_for(f5, seed(1)) is not None)
+    expect_sk400("report needs a valid reason", "select public.report_user(%s)",
+                 (json.dumps({"target_id": str(seed(1)), "reason": "meh"}),))
+    expect_sk400("can't report your own message", "select public.report_user(%s)",
+                 (json.dumps({"target_id": str(seed(1)), "reason": "scam", "message_id": m_mine["id"]}),))
+    cur.execute("select public.report_user(%s)", (json.dumps({"target_id": str(seed(12)), "reason": "fake_profile",
+                                                                "block": True}),))
+    check("report + block hides them", card_for(f5, seed(12)) is None)
+
+    # Video ID request
+    as_user(f5)
+    cur.execute("select public.request_video_id()")
+    cur.execute("select public.get_my_account()")
+    acct = cur.fetchone()[0]
+    check("video ID request recorded", acct["video_id_requested_at"] is not None and acct["is_admin"] is False
+          and acct["suspended"] is False and acct["photo_status"] == "pending", acct.get("photo_status"))
+
+    # Admin access
+    as_user(f5)
+    expect_sk400("non-admins can't open the admin queue", "select public.admin_queue()")
+    expect_sk400("non-admins can't put accounts on hold", "select public.admin_set_suspended(%s, true)", (seed(1),))
+    admin = new_user("family", "Site Admin")
+    as_owner()
+    cur.execute("insert into public.admins (user_id) values (%s)", (admin,))
+    as_user(admin)
+    cur.execute("select public.get_my_account() -> 'is_admin'")
+    check("admin account is flagged as admin", cur.fetchone()[0] is True)
+    cur.execute("select public.admin_queue()")
+    q = cur.fetchone()[0]
+    scam_report = next((r for r in q["reports"] if r["reason"] == "scam"), None)
+    check("admin sees the report with the message and who's involved",
+          scam_report is not None and scam_report["message"]["body"].startswith("Pay the $40")
+          and scam_report["reported"]["email"].startswith("seed-sitter-01") and scam_report["reporter"]["id"] == str(f5),
+          scam_report)
+    check("admin sees flagged messages", any(m["body"].startswith("Pay the $40") for m in q["messages"]))
+    check("admin sees the video ID request with an email to contact",
+          any(v["id"] == str(f5) and v["email"].endswith("@test.dev") for v in q["video_requests"]))
+    check("admin sees photos waiting for review", any(p["id"] == str(f5) for p in q["photos"]))
+    expect_sk400("admins can't put themselves on hold", "select public.admin_set_suspended(auth.uid(), true)")
+
+    cur.execute("select public.admin_set_video_id(%s, true)", (f5,))
+    cur.execute("select public.admin_review_message(%s)", (m_scam["id"],))
+    cur.execute("select public.admin_resolve_report(%s, 'resolved', 'Warned the sitter')", (scam_report["id"],))
+    cur.execute("select public.admin_queue()")
+    q = cur.fetchone()[0]
+    check("handled items leave the queue",
+          all(r["id"] != scam_report["id"] for r in q["reports"])
+          and all(m["id"] != m_scam["id"] for m in q["messages"])
+          and all(v["id"] != str(f5) for v in q["video_requests"]))
+    as_user(f5)
+    cur.execute("select public.get_my_account() -> 'badges'")
+    check("admin-set video ID becomes a badge", "video_id" in cur.fetchone()[0])
+
+    # Photo review
+    as_user(admin)
+    cur.execute("select public.admin_review_photo(%s, false)", (f5,))
+    as_user(f5)
+    cur.execute("select public.get_my_account()")
+    acct = cur.fetchone()[0]
+    check("rejected photo is removed and the person is told", acct["photo_status"] == "rejected" and acct["photo_path"] is None)
+    as_owner()
+    cur.execute("update public.profiles set photo_path = %s where id = %s", (f"{f5}/new.jpg", f5))
+    as_user(f5)
+    cur.execute("select public.get_my_account() ->> 'photo_status'")
+    check("a new photo goes back to review", cur.fetchone()[0] == "pending")
+    as_user(admin)
+    cur.execute("select public.admin_review_photo(%s, true)", (f5,))
+    as_user(f5)
+    cur.execute("select public.get_my_account() ->> 'photo_status'")
+    check("approved photo", cur.fetchone()[0] == "approved")
+
+    # Account hold
+    check("Maya is in Discover before her account is on hold", str(seed(1)) in [c["id"] for c in deck(busy)])
+    as_user(admin)
+    cur.execute("select public.admin_set_suspended(%s, true, 'Fee scam report')", (seed(1),))
+    check("account on hold disappears from Discover", str(seed(1)) not in [c["id"] for c in deck(busy)])
+    check("account on hold disappears from profiles", card_for(busy, seed(1)) is None)
+    as_user(f5)
+    cur.execute("select public.get_my_matches()")
+    check("account on hold disappears from Matches", all(r[0]["match_id"] != maya_match5 for r in cur.fetchall()))
+    expect_svc_sk400("can't message an account on hold", "select public.message_send_check(%s, %s)",
+                     (f5, maya_match5), "isn’t available")
+    expect_svc_sk400("an account on hold can't message", "select public.message_send_check(%s, %s)",
+                     (seed(1), maya_match5), "on hold")
+    as_user(seed(1))
+    cur.execute("select public.get_my_account()")
+    acct = cur.fetchone()[0]
+    check("they see that their account is on hold", acct["suspended"] is True and acct["can_message"] is False)
+    expect_sk400("an account on hold can't swipe", "select public.get_deck('{}', 5)")
+    as_user(admin)
+    cur.execute("select public.admin_queue() -> 'suspended'")
+    check("admin sees accounts on hold", any(x["id"] == str(seed(1)) for x in cur.fetchone()[0]))
+    cur.execute("select public.admin_set_suspended(%s, false)", (seed(1),))
+    check("lifting the hold brings them back", card_for(busy, seed(1)) is not None)
+
+    print("\nStep 6: meet-ups and reviews")
+    as_user(f5)
+    cur.execute("select public.get_my_matches()")
+    row = next(r[0] for r in cur.fetchall() if r[0]["match_id"] == maya_match5)
+    check("meet-up question shows once both have messaged", row["meetup"]["ask"] is True
+          and row["meetup"]["my_answer"] is None and row["meetup"]["both_met"] is False, row["meetup"])
+    cur.execute("select public.answer_meetup(%s, true)", (maya_match5,))
+    check("one 'yes' isn't enough", cur.fetchone()[0] == {"both_met": False})
+    expect_svc_sk400("no review until both confirm", "select public.review_check(%s, %s)", (f5, maya_match5), "both confirmed")
+    as_user(seed(1))
+    cur.execute("select public.answer_meetup(%s, true)", (maya_match5,))
+    check("both said yes", cur.fetchone()[0] == {"both_met": True})
+    as_user(sit)
+    expect_sk400("can't answer for someone else's match", "select public.answer_meetup(%s, true)", (maya_match5,))
+
+    REVIEW = "select public.post_review(%s, %s, %s, %s, %s, %s)"
+    r1 = svc(REVIEW, (f5, maya_match5, 5, "  Great with our son!  ", "visible", []))
+    check("review stored, comment trimmed", r1["rating"] == 5 and r1["comment"] == "Great with our son!" and r1["status"] == "visible")
+    r1b = svc(REVIEW, (f5, maya_match5, 4, "Great with our son!", "visible", []))
+    check("editing replaces your review", r1b["id"] == r1["id"] and r1b["rating"] == 4)
+    expect_svc_sk400("rating must be 1–5", REVIEW, (f5, maya_match5, 6, None, "visible", []), "1 to 5")
+
+    as_user(busy)
+    cur.execute("select public.get_reviews(%s)", (seed(1),))
+    revs = [r[0] for r in cur.fetchall()]
+    check("reviews show on the profile with the reviewer's public name",
+          any(r["comment"] == "Great with our son!" and r["reviewer_name"] == "The Block family" for r in revs), revs)
+    check("reviews never include emails", "@" not in json.dumps(revs))
+    rating = card_for(busy, seed(1))["rating"]
+    check("card shows average rating and count (2 seed + 1)", rating["count"] == 3 and float(rating["average"]) == 4.7, rating)
+
+    r2 = svc(REVIEW, (seed(1), maya_match5, 2, "They wanted me to pay upfront", "pending", ["payment"]))
+    as_user(sit)
+    cur.execute("select public.get_reviews(%s)", (f5,))
+    check("pending review isn't shown yet", cur.fetchall() == [])
+    as_user(admin)
+    cur.execute("select public.admin_queue() -> 'reviews'")
+    check("admin sees reviews waiting for approval", any(r["id"] == r2["id"] for r in cur.fetchone()[0]))
+    cur.execute("select public.admin_review_review(%s, true)", (r2["id"],))
+    as_user(sit)
+    cur.execute("select public.get_reviews(%s)", (f5,))
+    check("approved review is shown", [r[0]["id"] for r in cur.fetchall()] == [r2["id"]])
+
+    as_user(f5)
+    cur.execute("select public.report_user(%s)", (json.dumps({"target_id": str(seed(1)), "reason": "harassment",
+                                                                "review_id": r2["id"]}),))
+    expect_sk400("can only report reviews about you", "select public.report_user(%s)",
+                 (json.dumps({"target_id": str(f5), "reason": "other", "review_id": r1["id"]}),))
+    cur.execute("select public.get_my_matches()")
+    row = next(r[0] for r in cur.fetchall() if r[0]["match_id"] == maya_match5)
+    check("matches list shows the meet-up and your review",
+          row["meetup"]["both_met"] is True and row["meetup"]["ask"] is False
+          and row["meetup"]["my_review"]["rating"] == 4, row["meetup"])
+    as_user(admin)
+    cur.execute("select public.admin_queue() -> 'reports'")
+    check("admin sees the reported review", any(r["review"] and r["review"]["rating"] == 2 for r in cur.fetchone()[0]))
+
+    as_user(busy)
+    cur.execute("select public.get_reviews(%s)", (seed(12),))
+    check("seed: Rachel has no reviews", cur.fetchall() == [])
+    grace = card_for(busy, seed(4))["rating"]
+    check("seed: Grace's card shows her rating (5.0 from 1 review)", grace["count"] == 1 and float(grace["average"]) == 5.0, grace)
+    check("no reviews: rating count 0", card_for(busy, seed(12))["rating"]["count"] == 0)
+
+    print("\nAdmin accounts are hidden from families and sitters")
+    f6 = new_user("family", "Admin Hide Tester")
+    as_user(f6)
+    cur.execute("select public.save_my_profile(%s)", (json.dumps({
+        "photo_path": f"{f6}/p.jpg", "neighborhood_id": "south_end", "hourly_rate": 30,
+        "availability": ["mon:after_school", "tue:after_school"], "family_name": "The Hide family",
+        "kids_ages": [5], "street_address": "6 Test Way"}),))
+    as_owner()
+    cur.execute("update public.profiles set work_email_verified_at = now() where id = %s", (f6,))
+    rachel = seed(12)  # likes back automatically
+    rachel_match = swipe(f6, rachel)["match_id"]
+    check("admin test setup: matched with Rachel", bool(rachel_match))
+
+    def browse(uid):
+        as_user(uid)
+        cur.execute("select public.browse_profiles(100)")
+        return [r[0]["id"] for r in cur.fetchall()]
+
+    def match_ids(uid):
+        as_user(uid)
+        cur.execute("select public.get_my_matches()")
+        return [r[0]["match_id"] for r in cur.fetchall()]
+
+    as_owner()
+    cur.execute("insert into public.admins (user_id) values (%s)", (rachel,))
+    check("admin isn't in anyone's deck", all(c["id"] != str(rachel) for c in deck(busy)))
+    check("admin isn't in browse", str(rachel) not in browse(busy))
+    check("admin's profile can't be opened", card_for(busy, rachel) is None)
+    as_user(busy)
+    cur.execute("select public.get_reviews(%s)", (rachel,))
+    check("admin's reviews aren't shown", cur.fetchall() == [])
+    check("admin's own card still works on My profile", card_for(rachel, rachel) is not None)
+    as_user(busy)
+    expect_sk400("can't swipe on an admin", "select public.record_swipe(%s, true)", (rachel,))
+    check("match with an admin is hidden from the other person", rachel_match not in match_ids(f6))
+    check("admin has no Matches list", match_ids(rachel) == [])
+    expect_svc_sk400("can't message an admin", "select public.message_send_check(%s, %s)", (f6, rachel_match),
+                     "isn’t available")
+    expect_svc_sk400("admin can't message", "select public.message_send_check(%s, %s)", (rachel, rachel_match),
+                     "Admin accounts")
+    as_user(rachel)
+    expect_sk400("admin has no Discover deck", "select public.get_deck('{}', 20)")
+    expect_sk400("admin can't swipe", "select public.record_swipe(%s, true)", (f6,))
+    as_user(f6)
+    cur.execute("select public.answer_meetup(%s, true)", (rachel_match,))
+    as_user(rachel)
+    cur.execute("select public.answer_meetup(%s, true)", (rachel_match,))
+    expect_svc_sk400("can't review an admin", "select public.review_check(%s, %s)", (f6, rachel_match), "Admin accounts")
+    as_user(f6)
+    try:
+        cur.execute("select public.is_admin_account(auth.uid())")
+        check("clients can't call is_admin_account", False, "statement succeeded")
+    except psycopg.errors.InsufficientPrivilege:
+        check("clients can't call is_admin_account", True)
+
+    as_owner()
+    cur.execute("delete from public.admins where user_id = %s", (rachel,))
+    check("no longer an admin: shown again", card_for(busy, rachel) is not None and rachel_match in match_ids(f6))
+
+
     conn.close()
 
 print(f"\n{'ALL CHECKS PASSED' if not failures else f'{len(failures)} FAILED: {failures}'}")

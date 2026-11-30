@@ -10,6 +10,7 @@ from app.auth import CurrentUser, get_current_user
 from app.config import Settings, get_settings
 from app.email_checks import router as email_checks_router
 from app.messages import router as messages_router
+from app.reviews import router as reviews_router
 from app.supabase_api import SupabaseUnavailable, call_rpc
 
 logger = logging.getLogger("safekinect")
@@ -17,6 +18,7 @@ logger = logging.getLogger("safekinect")
 app = FastAPI(title="SafeKinect API")
 app.include_router(email_checks_router)
 app.include_router(messages_router)
+app.include_router(reviews_router)
 
 
 @app.exception_handler(SupabaseUnavailable)
